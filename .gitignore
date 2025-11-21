@@ -1,0 +1,135 @@
+# Node.js 相关文件
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# 构建输出
+dist/
+dist-ssr/
+build/
+*.local
+
+# 本地环境文件
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Python 相关文件
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Python 虚拟环境
+venv/
+env/
+env.local/
+env.development.local/
+env.test.local/
+env.production.local/
+pip-selfcheck.json
+
+# Python 包相关
+*.egg
+*.egg-info/
+
+# Claudecodecli 临时文件
+.claudecode/
+*.claudecode*
+
+# 数据库文件
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.sql
+
+# 日志文件
+*.log
+logs/
+*.pid
+*.seed
+*.pid.lock
+
+# 操作系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# VSCode 相关文件
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.code-workspace
+
+# JetBrains IDE 相关文件
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Eclipse 相关文件
+.classpath
+.project
+.settings/
+.metadata/
+
+# 编译生成的文件
+*.o
+*.ko
+*.obj
+*.elf
+*.ilk
+*.map
+*.exp
+*.exe
+*.dll
+*.so
+*.dylib
+*.lib
+
+# 临时文件
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# 缓存文件
+.cache/
+.turbo/
+.next/
+.nuxt/
+.vuepress/dist/
+.serverless/
+.fusebox/
+.dynamodb/
+.tern-port
+.vscode-test
+.yarn-integrity
+
+# 其他常见临时文件
+*.bak
+*.backup
+*.old
+*.new
+*.rej
+*.orig
+*.patch
