@@ -133,3 +133,28 @@ out/
 *.rej
 *.orig
 *.patch
+
+# 示例数据文件
+# 同步小文件，不同步大文件
+ExampleDatas/MR
+ExampleDatas/CT
+
+# BMad Core 配置文件夹
+.bmad-core/
+
+# Claude 配置文件夹
+.claude/
+
+# Claude Trace 日志文件夹
+.claude-trace/
+
+# 规范工作流文件夹
+.spec-workflow/
+
+# Playwright 相关文件
+.playwright/
+.playwright-mcp/
+playwright-report/
+test-results/
+playwright.config.ts.*
+*.playwright.*
