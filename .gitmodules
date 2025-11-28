@@ -1,0 +1,6 @@
+[submodule "example-repos/json-editor"]
+	path = example-repos/json-editor
+	url = https://github.com/json-editor/json-editor.git
+[submodule "example-repos/vite-react-cornerstone3d"]
+	path = example-repos/vite-react-cornerstone3d
+	url = https://github.com/cornerstonejs/vite-react-cornerstone3d.git
