@@ -1,296 +1,167 @@
-# 开发指南
+# 医疗数据标记工具 - 开发文档
 
-## 快速开始
+## 开发服务器启动指南
 
-### 1. 安装依赖
-
-```bash
-npm install
-```
-
-### 2. 启动开发服务器
+### 快速启动
 
 ```bash
+# 启动完整的开发环境（Vite + Electron）
 npm run dev
 ```
 
-这将启动两个进程：
-- Vite 开发服务器 (http://localhost:5173)
-- Electron 应用
-
-### 3. 构建项目
+### 单独启动服务
 
 ```bash
-npm run build
+# 仅启动前端开发服务器
+npm run dev:vite
+
+# 仅启动 Electron 应用（需先启动 Vite）
+npm run dev:electron
 ```
 
-## 开发工作流
-
-### 代码规范
-
-- 使用 TypeScript 严格模式
-- 遵循 ESLint 规则：`npm run lint`
-- 自动格式化：`npm run lint:fix`
-- 类型检查：`npm run type-check`
-
-### 测试
-
-- 运行所有测试：`npm test`
-- UI 模式测试：`npm run test:ui`
-- 添加新测试：在 `tests/` 目录创建 `.test.ts` 文件
-
-### 调试
-
-1. 在 VSCode 中安装 "ES7+ React/Redux/React-Native snippets" 扩展
-2. 在主进程中调试：Electron DevTools
-3. 在渲染进程中调试：React Developer Tools
-
-## 项目架构
-
-### 目录结构说明
-
-```
-src/
-├── main/                    # Electron 主进程
-│   ├── index.ts            # 应用入口
-│   ├── ipc/                # IPC 处理器
-│   ├── services/           # 服务层
-│   └── utils/              # 工具函数
-│
-├── renderer/               # React 渲染进程
-│   ├── main.tsx           # React 应用入口
-│   ├── App.tsx            # 根组件
-│   ├── components/        # UI 组件
-│   ├── stores/           # 状态管理
-│   ├── utils/            # 工具函数
-│   └── styles/           # 样式文件
-│
-├── preload/               # 预加载脚本
-│   └── index.ts          # 安全 API 暴露
-│
-└── types/                # TypeScript 类型定义
-    ├── electron.d.ts     # Electron 相关类型
-    ├── app.d.ts          # 应用类型
-    └── store.d.ts        # 状态管理类型
-```
-
-### IPC 通信模式
-
-1. **主进程** (`src/main/ipc/`): 处理系统级操作
-2. **预加载脚本** (`src/preload/`): 安全桥接
-3. **渲染进程**: 调用 API
-
-#### 添加新的 IPC 处理器
-
-1. 在 `src/main/ipc/index.ts` 中添加处理器：
-
-```typescript
-ipcMain.handle('new-handler', async (_, ...args) => {
-  try {
-    // 处理逻辑
-    const result = await doSomething();
-    return { success: true, data: result };
-  } catch (error) {
-    return {
-      success: false,
-      error: {
-        code: 'ERROR_CODE',
-        message: error instanceof Error ? error.message : '错误'
-      }
-    };
-  }
-});
-```
-
-2. 在 `src/preload/index.ts` 中暴露 API：
-
-```typescript
-contextBridge.exposeInMainWorld('electronAPI', {
-  newHandler: createIPCHandler('new-handler')
-});
-```
-
-3. 在 `src/types/electron.d.ts` 中添加类型：
-
-```typescript
-declare global {
-  interface Window {
-    electronAPI: {
-      newHandler: (args: any) => Promise<any>;
-    };
-  }
-}
-```
-
-### 状态管理 (Zustand)
-
-#### 创建新 Store
-
-```typescript
-// src/renderer/stores/newStore.ts
-import { create } from 'zustand';
-
-interface NewStoreState {
-  data: any[];
-  setData: (data: any[]) => void;
-  addItem: (item: any) => void;
-}
-
-export const useNewStore = create<NewStoreState>((set) => ({
-  data: [],
-  setData: (data) => set({ data }),
-  addItem: (item) => set((state) => ({ data: [...state.data, item] }))
-}));
-```
-
-#### 在组件中使用
-
-```typescript
-import { useNewStore } from '@/stores/newStore';
-
-function MyComponent() {
-  const { data, setData, addItem } = useNewStore();
-
-  // 使用状态和操作
-}
-```
-
-### 组件开发规范
-
-1. **函数式组件**：使用 React Hooks
-2. **TypeScript**：为所有 props 添加类型
-3. **样式**：使用 TailwindCSS 类名
-4. **命名**：PascalCase for components, camelCase for functions
-
-示例组件：
-
-```typescript
-import React from 'react';
-
-interface MyComponentProps {
-  title: string;
-  onClick?: () => void;
-}
-
-export default function MyComponent({ title, onClick }: MyComponentProps) {
-  return (
-    <div className="p-4 bg-white rounded-lg shadow">
-      <h2 className="text-xl font-semibold mb-2">{title}</h2>
-      <button
-        onClick={onClick}
-        className="px-4 py-2 bg-primary-500 text-white rounded hover:bg-primary-600"
-      >
-        点击我
-      </button>
-    </div>
-  );
-}
-```
-
-## 常见问题
-
-### Q: 如何添加新依赖？
-
-A:
-1. `npm install <package-name>`
-2. 如果是开发依赖：`npm install -D <package-name>`
-3. 更新相关类型定义（如果需要）
-
-### Q: 如何配置 VSCode？
-
-A: 推荐安装以下扩展：
-- ES7+ React/Redux/React-Native snippets
-- TypeScript Importer
-- Tailwind CSS IntelliSense
-- Prettier - Code formatter
-- ESLint
-
-### Q: 如何处理大文件？
-
-A:
-1. 使用懒加载
-2. 分割代码
-3. 使用 React.lazy 和 Suspense
-
-### Q: 如何优化性能？
-
-A:
-1. 使用 React.memo 包装纯组件
-2. 使用 useMemo 和 useCallback 缓存计算
-3. 避免在渲染函数中创建对象
-4. 使用虚拟滚动处理大列表
-
-## 部署
-
-### 构建生产版本
+### 生产构建
 
 ```bash
+# 构建项目
 npm run build
+
+# 构建并打包为可执行文件
 npm run electron:build
 ```
 
-### 打包说明
+### 其他命令
 
-- 配置文件：`electron-builder.yml`
-- 构建输出：`release/${version}/`
-- 支持平台：Windows、macOS、Linux
+```bash
+# 代码检查
+npm run lint
 
-## 贡献指南
+# 自动修复代码问题
+npm run lint:fix
 
-1. Fork 项目
-2. 创建特性分支：`git checkout -b feature/new-feature`
-3. 提交更改：`git commit -am 'Add new feature'`
-4. 推送到分支：`git push origin feature/new-feature`
-5. 创建 Pull Request
+# TypeScript 类型检查
+npm run type-check
 
-### 提交规范
+# 运行测试
+npm test
 
-使用 Conventional Commits 格式：
-
-- `feat:` 新功能
-- `fix:` 修复
-- `docs:` 文档
-- `style:` 格式
-- `refactor:` 重构
-- `test:` 测试
-- `chore:` 构建过程或辅助工具的变动
-
-示例：
-```
-feat: 添加文件扫描功能
-fix: 修复 IPC 错误处理
-docs: 更新 API 文档
+# 测试 UI
+npm run test:ui
 ```
 
-## 性能监控
+## 启动脚本配置
 
-### 监控指标
+### package.json 脚本说明
 
-- 应用启动时间
-- IPC 调用延迟
-- 内存使用情况
-- CPU 使用率
+```json
+{
+  "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
+  "dev:vite": "vite",
+  "dev:electron": "wait-on http://localhost:5173 && tsc -b && electron .",
+  "build": "tsc -b && node scripts/build-preload.js && vite build"
+}
+```
 
-### 工具
+**工作流程：**
 
-- Electron 自带性能工具
-- Chrome DevTools
-- React Developer Tools
+1. `npm run dev` 启动两个并行进程：
+   - Vite 开发服务器 (端口 5173)
+   - Electron 应用（等待 Vite 启动后）
 
-## 安全注意事项
+2. `dev:electron` 脚本顺序：
+   - `wait-on http://localhost:5173` - 等待 Vite 启动
+   - `tsc -b` - 编译 TypeScript (main, preload)
+   - `electron .` - 启动 Electron
 
-1. 始终启用 `contextIsolation`
-2. 禁用 `nodeIntegration`
-3. 验证所有 IPC 输入
-4. 使用 CSP 限制资源加载
-5. 定期更新依赖
+3. `build` 脚本顺序：
+   - `tsc -b` - 编译所有 TypeScript
+   - `build-preload.js` - 构建预加载脚本
+   - `vite build` - 构建前端
 
-## 学习资源
+### 注意事项
 
-- [Electron 官方文档](https://electronjs.org/docs)
-- [React 官方文档](https://react.dev)
-- [TypeScript 手册](https://www.typescriptlang.org/docs)
-- [Vite 指南](https://vitejs.dev/guide)
-- [Zustand 文档](https://github.com/pmndrs/zustand)
-- [TailwindCSS 文档](https://tailwindcss.com/docs)
-- [Vitest 文档](https://vitest.dev)
+- ✅ **Vite**: 用于前端热重载和开发
+- ✅ **TypeScript 编译**: 自动在启动 Electron 前编译后端代码
+- ✅ **模块导入**: 所有内部模块导入已添加 `.js` 扩展名以支持 ES 模块
+
+## 项目结构
+
+```
+src/
+├── main/                 # Electron 主进程
+│   ├── index.ts         # 应用入口
+│   ├── services/        # 后端服务
+│   │   ├── fileSystemService.ts
+│   │   └── dicomService.ts
+│   ├── ipc/             # IPC 处理器
+│   │   ├── index.ts
+│   │   ├── filesystemHandlers.ts
+│   │   └── dicomHandlers.ts
+│   └── utils/           # 工具函数
+│       └── validation.ts
+├── preload/             # 预加载脚本
+│   └── index.ts
+├── renderer/            # React 前端
+│   ├── components/      # UI 组件
+│   ├── stores/          # 状态管理
+│   └── utils/           # 前端工具
+└── types/               # 类型定义
+```
+
+## 开发状态
+
+✅ **阶段 2 核心功能开发完成**
+
+- ✅ 文件系统服务
+- ✅ DICOM 处理服务
+- ✅ 路径安全验证
+- ✅ IPC 通信
+- ✅ React UI 组件
+- ✅ Cornerstone3D 集成
+- ✅ Zustand 状态管理
+- ✅ DICOM 工作流程
+
+## 常见问题
+
+### Q: 端口 5173 被占用
+
+A: 清理端口和进程：
+```bash
+# 方法 1: 清理特定端口
+lsof -ti:5173 | xargs kill -9
+
+# 方法 2: 清理所有 Node 进程
+killall -9 node
+```
+
+### Q: TypeScript 编译错误
+
+A: 运行类型检查：
+```bash
+npm run type-check
+```
+
+### Q: Electron 找不到模块
+
+A: 确保在启动前运行了 `tsc -b`：
+```bash
+npm run dev  # dev:electron 脚本会自动运行 tsc -b
+```
+
+### Q: 模块导入错误
+
+A: 确保内部模块导入包含 `.js` 扩展名：
+```typescript
+// ✅ 正确
+import { someFunction } from './module.js';
+
+// ❌ 错误
+import { someFunction } from './module';
+```
+
+## 技术栈
+
+- **前端**: React 18 + TypeScript + Vite
+- **后端**: Electron + Node.js + TypeScript
+- **状态管理**: Zustand
+- **医学影像**: Cornerstone3D + dicom-parser
+- **构建**: TypeScript Compiler + Vite + electron-builder

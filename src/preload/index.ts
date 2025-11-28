@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 /**
  * IPC communication error class
  */
-class ElectronAPIError extends Error {
+export class ElectronAPIError extends Error {
   code: string;
   constructor(message: string, code: string) {
     super(message);
@@ -19,10 +19,7 @@ function createIPCHandler(channel: string) {
   return async (...args: unknown[]) => {
     const response = await ipcRenderer.invoke(channel, ...args);
     if (!response.success) {
-      throw new ElectronAPIError(
-        response.error?.message || 'Unknown error',
-        response.error?.code || 'UNKNOWN_ERROR'
-      );
+      throw new ElectronAPIError(response.error || 'Unknown error', 'IPC_ERROR');
     }
     return response.data;
   };
@@ -37,18 +34,14 @@ export interface ElectronAPI {
   getVersion: () => Promise<string>;
 
   // File system operations
-  scanDirectory: (directoryPath: string) => Promise<{
-    path: string;
-    files: string[];
-    directories: string[];
-  }>;
+  scanDirectory: (rootPath: string) => Promise<any[]>;
+  getDicomFiles: (dirPath: string) => Promise<string[]>;
 
-  // DICOM file operations
-  readDicomFile: (filePath: string) => Promise<{
-    filePath: string;
-    metadata: unknown;
-    pixelData: unknown;
-  }>;
+  // DICOM operations
+  readDicomFile: (filePath: string) => Promise<any>;
+  sortDicomFiles: (files: any[]) => Promise<any[]>;
+  calculateImagePosition: (imageOrientation: number[], imagePosition: number[]) => Promise<number>;
+  readAndSort: (filePaths: string[]) => Promise<any[]>;
 
   // Utility functions
   generateId: () => string;
@@ -63,10 +56,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getVersion: createIPCHandler('get-version'),
 
   // File system operations
-  scanDirectory: createIPCHandler('scan-directory'),
+  scanDirectory: createIPCHandler('filesystem:scanDirectory'),
+  getDicomFiles: createIPCHandler('filesystem:getDicomFiles'),
 
-  // DICOM file operations
-  readDicomFile: createIPCHandler('read-dicom-file'),
+  // DICOM operations
+  readDicomFile: createIPCHandler('filesystem:readDicomFile'),
+  sortDicomFiles: createIPCHandler('dicom:sortDicomFiles'),
+  calculateImagePosition: createIPCHandler('dicom:calculateImagePosition'),
+  readAndSort: createIPCHandler('dicom:readAndSort'),
 
   // Utility functions
   generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`

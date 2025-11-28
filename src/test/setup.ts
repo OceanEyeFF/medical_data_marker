@@ -10,11 +10,15 @@ beforeAll(() => {
       files: [],
       directories: []
     }),
+    getDicomFiles: vi.fn().mockResolvedValue([]),
     readDicomFile: vi.fn().mockResolvedValue({
       filePath: '/test/file.dcm',
       metadata: {},
       pixelData: null
     }),
+    sortDicomFiles: vi.fn().mockResolvedValue([]),
+    calculateImagePosition: vi.fn().mockResolvedValue(0),
+    readAndSort: vi.fn().mockResolvedValue([]),
     generateId: vi.fn().mockReturnValue('test-id-123')
   };
 });
