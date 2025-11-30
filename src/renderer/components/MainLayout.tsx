@@ -33,7 +33,8 @@ function MainLayout() {
 
     return selectedSequence.images.map(image => {
       // 将文件路径转换为WADO URL
-      // 注意：这里需要根据实际的WADO服务器配置调整
+      // 注意：wadouri: 协议是Cornerstone3D的标准方式
+      // 但在Electron中可能有限制，我们使用简单格式
       return `wadouri:${image.filePath}`;
     });
   }, [selectedSequence]);

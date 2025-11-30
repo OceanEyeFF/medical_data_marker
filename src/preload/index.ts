@@ -50,6 +50,9 @@ interface ElectronAPI {
   getCurrentWorkDir: () => Promise<string | null>;
   setWorkDir: (path: string) => Promise<void>;
 
+  // WADO URI file access (for Cornerstone3D)
+  wadoReadFile: (filePath: string) => Promise<ArrayBuffer>;
+
   // Utility functions
   generateId: () => string;
 }
@@ -81,6 +84,9 @@ try {
     selectDirectory: createIPCHandler('dialog:selectDirectory'),
     getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
     setWorkDir: createIPCHandler('workdir:set'),
+
+    // WADO URI file access (for Cornerstone3D)
+    wadoReadFile: createIPCHandler('wado:read-file'),
 
     // Utility functions
     generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`

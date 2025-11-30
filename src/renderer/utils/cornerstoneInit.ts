@@ -3,7 +3,6 @@
  * 用于初始化Cornerstone3D渲染引擎
  */
 
-import { volumeLoader, cornerstoneStreamingImageVolumeLoader } from '@cornerstonejs/core';
 import { init as csRenderInit } from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
 import { init as dicomImageLoaderInit } from '@cornerstonejs/dicom-image-loader';
@@ -14,28 +13,27 @@ export async function initializeCornerstone(): Promise<void> {
   if (initialized) return;
 
   try {
-    // 1. 注册体积加载器
-    try {
-      (volumeLoader as any).registerUnknownVolumeLoader(
-        cornerstoneStreamingImageVolumeLoader
-      );
-    } catch (error) {
-      console.warn('注册体积加载器失败:', error);
-    }
+    console.log('[Cornerstone3D] 开始初始化...');
 
-    // 2. 初始化核心组件
+    // 1. 初始化核心组件
     await csRenderInit();
+    console.log('[Cornerstone3D] 核心组件初始化完成');
+
+    // 2. 初始化工具组件
     await csToolsInit();
+    console.log('[Cornerstone3D] 工具组件初始化完成');
 
-    // 3. 初始化DICOM加载器
+    // 3. 初始化DICOM图像加载器
     dicomImageLoaderInit({
-      maxWebWorkers: navigator.hardwareConcurrency || 1
+      maxWebWorkers: navigator.hardwareConcurrency || 1,
     });
+    console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
 
+    // 4. 标记初始化完成
     initialized = true;
-    console.log('Cornerstone3D初始化成功');
+    console.log('[Cornerstone3D] 初始化成功');
   } catch (error) {
-    console.error('Cornerstone3D初始化失败:', error);
+    console.error('[Cornerstone3D] 初始化失败:', error);
     throw error;
   }
 }

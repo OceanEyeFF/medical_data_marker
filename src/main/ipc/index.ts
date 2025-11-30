@@ -46,4 +46,16 @@ export function registerIPCHandlers(): void {
       return { success: false, error: error instanceof Error ? error.message : '未知错误' };
     }
   });
+
+  // 添加WADO URI文件读取通道
+  ipcMain.handle('wado:read-file', async (event, filePath: string) => {
+    try {
+      // 获取文件内容
+      const fs = await import('fs/promises');
+      const buffer = await fs.readFile(filePath);
+      return { success: true, data: buffer };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : '读取文件失败' };
+    }
+  });
 }
