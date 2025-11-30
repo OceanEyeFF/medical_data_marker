@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
     "dev:vite": "vite",
-    "dev:electron": "wait-on http://localhost:5173 && tsc -b && electron .",
+    "dev:electron": "wait-on http://localhost:5173 && NODE_ENV=development npx tsc -b && NODE_ENV=development npx electron .",
     "build": "tsc -b && node scripts/build-preload.js && vite build",
     "preview": "vite preview",
     "electron:build": "npm run build && electron-builder",

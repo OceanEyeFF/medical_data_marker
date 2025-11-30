@@ -1,6 +1,7 @@
 import { app, BrowserWindow, shell } from 'electron';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import * as fs from 'fs';
 import { registerIPCHandlers } from './ipc/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -65,12 +66,20 @@ class Application {
       title: '医疗数据标记工具'
     });
 
-    // 加载页面
-    if (process.env.NODE_ENV === 'development') {
+    // 加载页面 - 动态检测开发/生产模式
+    const distIndexPath = path.join(__dirname, '../../dist/index.html');
+
+    console.log('[DEBUG] Checking for:', distIndexPath);
+    console.log('[DEBUG] File exists:', fs.existsSync(distIndexPath));
+
+    // 如果dist/index.html不存在或NODE_ENV=development，使用开发服务器
+    if (!fs.existsSync(distIndexPath) || process.env.NODE_ENV === 'development') {
+      console.log('[DEBUG] Using dev server: http://localhost:5173');
       this.mainWindow.loadURL('http://localhost:5173');
       this.mainWindow.webContents.openDevTools();
     } else {
-      this.mainWindow.loadFile(path.join(__dirname, '../../dist/index.html'));
+      console.log('[DEBUG] Loading production file:', distIndexPath);
+      this.mainWindow.loadFile(distIndexPath);
     }
 
     // 窗口准备好后显示
