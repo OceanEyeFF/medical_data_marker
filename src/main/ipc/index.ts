@@ -37,4 +37,13 @@ export function registerIPCHandlers(): void {
   });
 
   console.log('IPC处理器注册完成');
+
+  // 添加API就绪通知通道
+  ipcMain.handle('get-api-status', async () => {
+    try {
+      return { success: true, data: { ready: true, timestamp: Date.now() } };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : '未知错误' };
+    }
+  });
 }

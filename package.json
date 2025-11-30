@@ -7,11 +7,12 @@
   "scripts": {
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
     "dev:vite": "vite",
-    "dev:electron": "wait-on http://localhost:5173 && NODE_ENV=development npx tsc -b && NODE_ENV=development npx electron .",
+    "dev:electron": "wait-on http://localhost:5173 && NODE_ENV=development node scripts/build-preload.js && NODE_ENV=development npx electron .",
     "build": "tsc -b && node scripts/build-preload.js && vite build",
     "preview": "vite preview",
     "electron:build": "npm run build && electron-builder",
     "electron:dev": "ts-node src/main/index.ts",
+    "build:preload": "node scripts/build-preload.js",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --ext ts,tsx --fix",
     "type-check": "tsc --noEmit",

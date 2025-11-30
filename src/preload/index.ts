@@ -1,9 +1,11 @@
-import { contextBridge, ipcRenderer } from 'electron';
+const electron = require('electron');
+const contextBridge = electron.contextBridge;
+const ipcRenderer = electron.ipcRenderer;
 
 /**
  * IPC communication error class
  */
-export class ElectronAPIError extends Error {
+class ElectronAPIError extends Error {
   code: string;
   constructor(message: string, code: string) {
     super(message);
@@ -28,7 +30,7 @@ function createIPCHandler(channel: string) {
 /**
  * API interface exposed to renderer process
  */
-export interface ElectronAPI {
+interface ElectronAPI {
   // Basic functions
   ping: () => Promise<string>;
   getVersion: () => Promise<string>;
@@ -55,33 +57,55 @@ export interface ElectronAPI {
 /**
  * Safely expose API to renderer process via contextBridge
  */
-contextBridge.exposeInMainWorld('electronAPI', {
-  // Basic functions
-  ping: createIPCHandler('ping'),
-  getVersion: createIPCHandler('get-version'),
+console.log('[Preload] Starting preload script initialization...');
+console.log('[Preload] contextBridge available:', typeof contextBridge !== 'undefined');
+console.log('[Preload] ipcRenderer available:', typeof ipcRenderer !== 'undefined');
 
-  // File system operations
-  scanDirectory: createIPCHandler('filesystem:scanDirectory'),
-  getDicomFiles: createIPCHandler('filesystem:getDicomFiles'),
+try {
+  contextBridge.exposeInMainWorld('electronAPI', {
+    // Basic functions
+    ping: createIPCHandler('ping'),
+    getVersion: createIPCHandler('get-version'),
 
-  // DICOM operations
-  readDicomFile: createIPCHandler('filesystem:readDicomFile'),
-  sortDicomFiles: createIPCHandler('dicom:sortDicomFiles'),
-  calculateImagePosition: createIPCHandler('dicom:calculateImagePosition'),
-  readAndSort: createIPCHandler('dicom:readAndSort'),
+    // File system operations
+    scanDirectory: createIPCHandler('filesystem:scanDirectory'),
+    getDicomFiles: createIPCHandler('filesystem:getDicomFiles'),
 
-  // Dialog operations
-  selectDirectory: createIPCHandler('dialog:selectDirectory'),
-  getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
-  setWorkDir: createIPCHandler('workdir:set'),
+    // DICOM operations
+    readDicomFile: createIPCHandler('filesystem:readDicomFile'),
+    sortDicomFiles: createIPCHandler('dicom:sortDicomFiles'),
+    calculateImagePosition: createIPCHandler('dicom:calculateImagePosition'),
+    readAndSort: createIPCHandler('dicom:readAndSort'),
 
-  // Utility functions
-  generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-} as ElectronAPI);
+    // Dialog operations
+    selectDirectory: createIPCHandler('dialog:selectDirectory'),
+    getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
+    setWorkDir: createIPCHandler('workdir:set'),
 
-// Declare global type
-declare global {
-  interface Window {
-    electronAPI: ElectronAPI;
-  }
+    // Utility functions
+    generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+  });
+
+  console.log('[Preload] Successfully exposed electronAPI to global window');
+
+  // Mark the API as ready for renderer process
+  // Use globalThis directly instead of globalThis.window
+  (globalThis as any).__ELECTRON_API_READY__ = true;
+
+  // Dispatch an event to notify renderer process
+  setTimeout(() => {
+    const event = new CustomEvent('electronAPIReady');
+    // Dispatch on window object if available, otherwise use globalThis
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(event);
+      console.log('[Preload] Dispatched electronAPIReady event on window');
+    } else {
+      globalThis.dispatchEvent?.(event);
+      console.log('[Preload] Dispatched electronAPIReady event on globalThis');
+    }
+  }, 0);
+} catch (error) {
+  console.error('[Preload] Failed to expose electronAPI:', error);
 }
+
+module.exports = {};

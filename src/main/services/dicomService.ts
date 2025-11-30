@@ -3,7 +3,7 @@
  * 提供DICOM文件解析、序列排序、空间位置计算等功能
  */
 
-import * as dicomParser from 'dicom-parser';
+import dicomParser from 'dicom-parser';
 
 export interface DicomMetadata {
   seriesInstanceUID: string;

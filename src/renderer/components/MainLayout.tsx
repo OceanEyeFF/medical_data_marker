@@ -8,12 +8,14 @@ import FileBrowser from './FileBrowser';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
+import { useElectronAPI } from '../hooks/useElectronAPI';
 import { DicomWorkflow } from '../utils/dicomWorkflow';
 import { Enums } from '@cornerstonejs/core';
 
 function MainLayout() {
   const [workDir, setWorkDir] = useState<string | null>(null);
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
+  const isElectronReady = useElectronAPI();
 
   const {
     sequences,
@@ -40,9 +42,15 @@ function MainLayout() {
    * 处理工作目录选择
    */
   const handleWorkDirSelect = async () => {
-    // 检查是否在Electron环境中
+    // Wait for Electron API to be ready if not already
+    if (!isElectronReady) {
+      setError('正在等待Electron环境初始化，请稍候...');
+      return;
+    }
+
+    // Double check window.electronAPI exists
     if (!window.electronAPI) {
-      setError('此功能需要在Electron桌面应用中使用。当前运行在Web模式，部分功能受限。');
+      setError('Electron API未正确加载，请检查preload脚本');
       return;
     }
 
