@@ -4,7 +4,7 @@
  */
 
 import { ipcMain } from 'electron';
-import { DicomService, DicomData, DicomSequence } from '../services/dicomService.js';
+import { DicomService, DicomData } from '../services/dicomService.js';
 
 export function registerDicomHandlers() {
   const dicomService = new DicomService();

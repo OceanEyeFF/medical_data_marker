@@ -43,6 +43,11 @@ export interface ElectronAPI {
   calculateImagePosition: (imageOrientation: number[], imagePosition: number[]) => Promise<number>;
   readAndSort: (filePaths: string[]) => Promise<any[]>;
 
+  // Dialog operations
+  selectDirectory: () => Promise<string | null>;
+  getCurrentWorkDir: () => Promise<string | null>;
+  setWorkDir: (path: string) => Promise<void>;
+
   // Utility functions
   generateId: () => string;
 }
@@ -64,6 +69,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sortDicomFiles: createIPCHandler('dicom:sortDicomFiles'),
   calculateImagePosition: createIPCHandler('dicom:calculateImagePosition'),
   readAndSort: createIPCHandler('dicom:readAndSort'),
+
+  // Dialog operations
+  selectDirectory: createIPCHandler('dialog:selectDirectory'),
+  getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
+  setWorkDir: createIPCHandler('workdir:set'),
 
   // Utility functions
   generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`

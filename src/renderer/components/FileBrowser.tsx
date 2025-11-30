@@ -9,9 +9,10 @@ import { useDicomStore, ModalityDirectory } from '../stores/dicomStore';
 interface FileBrowserProps {
   workDir: string | null;
   onSelectDirectory: (modality: ModalityDirectory, dirId: string) => void;
+  onSelectWorkDir?: () => void;
 }
 
-function FileBrowser({ workDir, onSelectDirectory }: FileBrowserProps) {
+function FileBrowser({ workDir, onSelectDirectory, onSelectWorkDir }: FileBrowserProps) {
   const {
     modalityDirectories,
     loading,
@@ -30,14 +31,20 @@ function FileBrowser({ workDir, onSelectDirectory }: FileBrowserProps) {
       return;
     }
 
+    // 检查是否在Electron环境中
+    if (!window.electronAPI) {
+      setError('此功能需要在Electron桌面应用中使用。当前运行在Web模式，部分功能受限。');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
       const result = await window.electronAPI.scanDirectory(workDir);
       setModalityDirectories(result);
-    } catch (error: any) {
-      setError(error.message);
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : String(error));
       console.error('扫描失败:', error);
     } finally {
       setLoading(false);
@@ -51,7 +58,38 @@ function FileBrowser({ workDir, onSelectDirectory }: FileBrowserProps) {
   };
 
   return (
-    <div className="file-browser bg-gray-50 border-r border-gray-200 w-80 flex flex-col">
+    <div className="file-browser w-80 bg-white border-r border-gray-200 flex flex-col">
+      {/* 工作目录设置区域 */}
+      <div className="workdir-header p-4 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-sm font-semibold text-gray-700">工作目录</span>
+          <button
+            className="text-xs px-3 py-1 bg-blue-500 text-white rounded-md
+                       hover:bg-blue-600 transition-colors duration-200
+                       focus:outline-none focus:ring-2 focus:ring-blue-500"
+            onClick={onSelectWorkDir}
+          >
+            选择
+          </button>
+        </div>
+
+        {workDir ? (
+          <div
+            className="text-xs text-gray-800 break-all bg-white p-2 rounded
+                       border border-gray-200"
+            title={workDir}
+          >
+            <span className="mr-1">📁</span>
+            {workDir}
+          </div>
+        ) : (
+          <div className="text-xs text-gray-400 italic">
+            未设置目录
+          </div>
+        )}
+      </div>
+
+      {/* 浏览器头部 */}
       <div className="browser-header p-4 border-b border-gray-200">
         <h2 className="text-lg font-semibold mb-3">文件浏览器</h2>
         <button
@@ -74,20 +112,33 @@ function FileBrowser({ workDir, onSelectDirectory }: FileBrowserProps) {
       )}
 
       <div className="modality-list flex-1 overflow-y-auto p-4">
-        {modalityDirectories.length === 0 && !loading && (
-          <div className="text-center text-gray-500 mt-8">
-            {workDir ? '请点击"扫描目录"开始扫描' : '请先选择工作目录'}
+        {!workDir ? (
+          <div className="text-center text-gray-400 mt-8">
+            <div className="text-4xl mb-4">📂</div>
+            <p className="text-sm mb-4">请先设置工作目录</p>
+            <button
+              className="px-4 py-2 bg-blue-500 text-white rounded-md
+                         hover:bg-blue-600 transition-colors duration-200
+                         focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onClick={onSelectWorkDir}
+            >
+              选择目录
+            </button>
           </div>
+        ) : modalityDirectories.length === 0 && !loading ? (
+          <div className="text-center text-gray-500 mt-8">
+            请点击"扫描目录"开始扫描
+          </div>
+        ) : (
+          modalityDirectories.map((modality, index) => (
+            <ModalityItem
+              key={modality.modalityType}
+              modality={modality}
+              isSelected={selectedModalityIndex === index}
+              onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
+            />
+          ))
         )}
-
-        {modalityDirectories.map((modality, index) => (
-          <ModalityItem
-            key={modality.modalityType}
-            modality={modality}
-            isSelected={selectedModalityIndex === index}
-            onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
-          />
-        ))}
       </div>
     </div>
   );

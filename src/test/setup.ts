@@ -19,6 +19,9 @@ beforeAll(() => {
     sortDicomFiles: vi.fn().mockResolvedValue([]),
     calculateImagePosition: vi.fn().mockResolvedValue(0),
     readAndSort: vi.fn().mockResolvedValue([]),
+    selectDirectory: vi.fn().mockResolvedValue(null),
+    getCurrentWorkDir: vi.fn().mockResolvedValue(null),
+    setWorkDir: vi.fn().mockResolvedValue(undefined),
     generateId: vi.fn().mockReturnValue('test-id-123')
   };
 });

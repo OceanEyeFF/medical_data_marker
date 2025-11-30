@@ -7,6 +7,13 @@ import React, { useEffect, useRef } from 'react';
 import { RenderingEngine, Enums } from '@cornerstonejs/core';
 import { initializeCornerstone } from '../utils/cornerstoneInit';
 
+// 类型断言工具函数，避免TypeScript警告
+function assertIsDefined<T>(value: T, message?: string): asserts value is T {
+  if (value === undefined || value === null) {
+    throw new Error(message || 'Value must be defined');
+  }
+}
+
 interface DicomViewerProps {
   imageIds: string[];
   viewportType?: Enums.ViewportType;
@@ -53,10 +60,12 @@ function DicomViewer({
 
         // 获取视窗实例
         const viewport = renderingEngine.getViewport(viewportId);
+        assertIsDefined(viewport, 'Viewport must be defined');
 
-        // 加载图像（使用类型断言避免API差异问题）
+        // 加载图像
         try {
-          (viewport as any).setStack(imageIds);
+          // @ts-expect-error - Cornerstone3D API可能因版本差异而变化
+          viewport.setStack(imageIds);
         } catch (error) {
           console.warn('无法设置堆栈，可能是API版本差异:', error);
         }

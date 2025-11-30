@@ -4,7 +4,7 @@
  */
 
 import { ipcMain } from 'electron';
-import { FileSystemService, ModalityDirectory } from '../services/fileSystemService.js';
+import { FileSystemService } from '../services/fileSystemService.js';
 import { DicomService } from '../services/dicomService.js';
 
 export function registerFileSystemHandlers() {

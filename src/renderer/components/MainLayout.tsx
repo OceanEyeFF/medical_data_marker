@@ -3,11 +3,11 @@
  * 整合所有功能面板的布局
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import FileBrowser from './FileBrowser';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
-import { useDicomStore, ModalityDirectory } from '../stores/dicomStore';
+import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
 import { DicomWorkflow } from '../utils/dicomWorkflow';
 import { Enums } from '@cornerstonejs/core';
 
@@ -18,13 +18,9 @@ function MainLayout() {
   const {
     sequences,
     selectedSequence,
-    currentImageIndex,
-    currentImage,
-    setSequences,
     setSelectedSequence,
     setCurrentImageIndex,
-    setError,
-    loading
+    setError
   } = useDicomStore();
 
   // 构建当前图像的imageIds
@@ -39,6 +35,27 @@ function MainLayout() {
       return `wadouri:${image.filePath}`;
     });
   }, [selectedSequence]);
+
+  /**
+   * 处理工作目录选择
+   */
+  const handleWorkDirSelect = async () => {
+    // 检查是否在Electron环境中
+    if (!window.electronAPI) {
+      setError('此功能需要在Electron桌面应用中使用。当前运行在Web模式，部分功能受限。');
+      return;
+    }
+
+    try {
+      const selectedDir = await window.electronAPI.selectDirectory();
+      if (selectedDir) {
+        setWorkDir(selectedDir);
+      }
+    } catch (error) {
+      console.error('选择目录失败:', error);
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  };
 
   // 处理目录选择
   const handleSelectDirectory = async (modality: ModalityDirectory, dirId: string) => {
@@ -56,7 +73,7 @@ function MainLayout() {
   };
 
   // 处理序列变化
-  const handleSequenceChange = (sequence: any) => {
+  const handleSequenceChange = (sequence: DicomSequence | null) => {
     setSelectedSequence(sequence);
   };
 
@@ -68,11 +85,37 @@ function MainLayout() {
   return (
     <div className="main-layout flex flex-col h-screen bg-gray-100">
       {/* 顶部标题栏 */}
-      <header className="header-bar bg-white border-b border-gray-200 px-6 py-4">
+      <header className="header-bar bg-white border-b border-gray-200 px-6 py-3 shadow-sm">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-800">医疗数据标记工具</h1>
-          <div className="flex items-center gap-4">
-            <div className="version text-sm text-gray-500">v1.0.0</div>
+
+          {/* 工具栏区域 */}
+          <div className="flex items-center gap-3">
+            {/* 工作目录快速设置 */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">工作目录:</span>
+              <span
+                className="text-sm font-mono bg-gray-100 px-2 py-1 rounded max-w-xs
+                          truncate cursor-pointer hover:bg-gray-200"
+                onClick={handleWorkDirSelect}
+                title={workDir || '点击选择目录'}
+              >
+                {workDir || '未设置'}
+              </span>
+            </div>
+
+            {/* 分隔线 */}
+            <div className="h-6 w-px bg-gray-300"></div>
+
+            {/* 主要操作按钮 */}
+            <button
+              className="text-sm px-4 py-2 bg-blue-500 text-white rounded-md
+                         hover:bg-blue-600 transition-colors duration-200
+                         focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onClick={handleWorkDirSelect}
+            >
+              选择目录
+            </button>
           </div>
         </div>
       </header>
@@ -83,6 +126,7 @@ function MainLayout() {
         <FileBrowser
           workDir={workDir}
           onSelectDirectory={handleSelectDirectory}
+          onSelectWorkDir={handleWorkDirSelect}
         />
 
         {/* 中央查看器区域 */}

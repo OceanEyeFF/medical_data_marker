@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 /**
- * �(���
+ * 应用状态管理
+ * 使用Zustand管理应用级别的状态
  */
 interface AppState {
   version: string;
@@ -9,14 +10,14 @@ interface AppState {
   isLoading: boolean;
   errorMessage: string | null;
 
-  // Actions
+  // 操作方法
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   initialize: () => Promise<void>;
 }
 
 /**
- * Zustand �(��
+ * Zustand 应用状态存储
  */
 export const useAppStore = create<AppState>((set) => ({
   version: '1.0.0',
@@ -32,14 +33,14 @@ export const useAppStore = create<AppState>((set) => ({
     try {
       set({ isLoading: true, errorMessage: null });
 
-      // �������(�;�
+      // 初始化应用数据
       await new Promise(resolve => setTimeout(resolve, 500));
 
       set({ isInitialized: true, isLoading: false });
     } catch (error) {
       set({
         isLoading: false,
-        errorMessage: error instanceof Error ? error.message : '�1%'
+        errorMessage: error instanceof Error ? error.message : '初始化失败'
       });
     }
   }
