@@ -282,7 +282,7 @@ function MainLayout() {
           </div>
 
           {/* 查看器主体 */}
-          <div className="panel-content flex-1 relative">
+          <div className="panel-content flex-1 relative min-h-0">
             {cornerstoneError ? (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white">
                 <div className="text-center">

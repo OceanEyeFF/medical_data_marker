@@ -3,7 +3,7 @@
  * 用于初始化Cornerstone3D渲染引擎
  */
 
-import { init as csRenderInit } from '@cornerstonejs/core';
+import { init as csRenderInit, getRenderingEngines } from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
 import { init as dicomImageLoaderInit } from '@cornerstonejs/dicom-image-loader';
 
