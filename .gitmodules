@@ -4,3 +4,6 @@
 [submodule "example-repos/vite-react-cornerstone3d"]
 	path = example-repos/vite-react-cornerstone3d
 	url = https://github.com/cornerstonejs/vite-react-cornerstone3d.git
+[submodule "example-repos/cornerstone3D"]
+	path = example-repos/cornerstone3D
+	url = https://github.com/cornerstonejs/cornerstone3D.git

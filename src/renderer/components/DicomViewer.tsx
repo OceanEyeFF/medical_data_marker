@@ -100,24 +100,24 @@ function DicomViewer({
         // 等待一帧，确保element已正确挂载
         await new Promise(resolve => requestAnimationFrame(resolve));
 
+        // 再等待一小段时间，确保Cornerstone3D完全初始化
+        await new Promise(resolve => setTimeout(resolve, 50));
+
         // 获取视窗实例
         const viewport = renderingEngine.getViewport(viewportId);
         assertIsDefined(viewport, 'Viewport must be defined');
 
-        // 手动设置viewport尺寸
-        try {
-          const element = elementRef.current;
-          if (element) {
-            const rect = element.getBoundingClientRect();
-            console.log('[DicomViewer] 手动设置viewport尺寸:', {
-              width: rect.width,
-              height: rect.height
-            });
-            // @ts-expect-error - Cornerstone3D API可能因版本差异而变化
-            viewport.setSize(rect.width, rect.height);
-          }
-        } catch (error) {
-          console.warn('[DicomViewer] 手动设置viewport尺寸失败:', error);
+        // 让Cornerstone3D自动管理viewport尺寸
+        const element = elementRef.current;
+        if (element) {
+          const rect = element.getBoundingClientRect();
+          console.log('[DicomViewer] 容器尺寸:', {
+            width: rect.width,
+            height: rect.height
+          });
+          // Cornerstone3D会根据element尺寸自动调整viewport
+          // 初始化时调用一次resize确保正确渲染
+          viewport.resize();
         }
 
         // 验证图像ID格式
@@ -163,9 +163,8 @@ function DicomViewer({
                     width: rect.width,
                     height: rect.height
                   });
-                  // 手动设置viewport尺寸以确保正确更新
-                  // @ts-expect-error - Cornerstone3D API可能因版本差异而变化
-                  viewport.setSize(rect.width, rect.height);
+                  // Cornerstone3D会根据element尺寸自动调整viewport
+                  // 只需要调用resize触发重新渲染
                   viewport.resize();
                   console.log('[DicomViewer] 视口已调整大小');
                 } catch (error) {
