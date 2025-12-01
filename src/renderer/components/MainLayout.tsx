@@ -5,16 +5,21 @@
 
 import React, { useState } from 'react';
 import FileBrowser from './FileBrowser';
+import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { DicomWorkflow } from '../utils/dicomWorkflow';
+import { dicomFileManager } from '../utils/dicomFileManager';
 import { Enums } from '@cornerstonejs/core';
 
 function MainLayout() {
   const [workDir, setWorkDir] = useState<string | null>(null);
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'directory' | 'local'>('local');
+  const [selectedLocalFile, setSelectedLocalFile] = useState<SelectedFile & { imageId?: string } | null>(null);
+  const [loading, setLoading] = useState(false);
   const isElectronReady = useElectronAPI();
 
   const {
@@ -91,6 +96,59 @@ function MainLayout() {
     setCurrentImageIndex(index);
   };
 
+  /**
+   * 处理本地文件选择
+   */
+  const handleLocalFileSelect = async (file: SelectedFile) => {
+    setLoading(true);
+
+    try {
+      console.log('[MainLayout] 开始读取文件:', file.path);
+
+      // 通过IPC读取本地DICOM文件
+      const result = await window.electronAPI.readLocalDicomFile(file.path);
+
+      if (!result.success) {
+        throw new Error(result.error || '读取文件失败');
+      }
+
+      if (!result.data) {
+        throw new Error('文件数据为空');
+      }
+
+      console.log('[MainLayout] 文件读取成功:', {
+        fileName: result.fileName,
+        fileSize: result.fileSize,
+      });
+
+      // 注册文件到DicomFileManager
+      const imageId = dicomFileManager.registerFile(file.path, result.data);
+
+      console.log('[MainLayout] 文件已注册到wadouri:', imageId);
+
+      // 保存选中的文件信息
+      setSelectedLocalFile({
+        ...file,
+        imageId,
+      });
+
+    } catch (error) {
+      console.error('[MainLayout] 文件处理失败:', error);
+      setError(`处理DICOM文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
+   * 清理本地文件
+   */
+  const handleClearLocalFile = () => {
+    setSelectedLocalFile(null);
+    dicomFileManager.clearCache();
+    console.log('[MainLayout] 文件已清理');
+  };
+
   return (
     <div className="main-layout flex flex-col h-screen bg-gray-100">
       {/* 顶部标题栏 */}
@@ -131,12 +189,68 @@ function MainLayout() {
 
       {/* 主要内容区域 */}
       <div className="content-area flex-1 flex overflow-hidden">
-        {/* 左侧文件浏览器 */}
-        <FileBrowser
-          workDir={workDir}
-          onSelectDirectory={handleSelectDirectory}
-          onSelectWorkDir={handleWorkDirSelect}
-        />
+        {/* 左侧文件浏览器/选择器 */}
+        <div className="left-panel w-80 bg-white border-r border-gray-200 flex flex-col">
+          {/* 标签页导航 */}
+          <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
+            <button
+              onClick={() => setActiveTab('local')}
+              className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'local'
+                  ? 'border-blue-500 text-blue-600 bg-blue-50'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              本地文件
+            </button>
+            <button
+              onClick={() => setActiveTab('directory')}
+              className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'directory'
+                  ? 'border-blue-500 text-blue-600 bg-blue-50'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              目录浏览
+            </button>
+          </div>
+
+          {/* 标签页内容 */}
+          <div className="tab-content flex-1 overflow-hidden">
+            {activeTab === 'local' ? (
+              <div className="p-4">
+                <FileSelector onFileSelect={handleLocalFileSelect} />
+
+                {selectedLocalFile && (
+                  <div className="mt-6 pt-6 border-t border-gray-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-900">
+                          当前文件
+                        </h3>
+                        <p className="text-sm text-gray-500">
+                          {selectedLocalFile.name}
+                        </p>
+                      </div>
+                      <button
+                        onClick={handleClearLocalFile}
+                        className="ml-4 px-3 py-1 text-sm text-red-600 hover:text-red-800"
+                      >
+                        清除
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <FileBrowser
+                workDir={workDir}
+                onSelectDirectory={handleSelectDirectory}
+                onSelectWorkDir={handleWorkDirSelect}
+              />
+            )}
+          </div>
+        </div>
 
         {/* 中央查看器区域 */}
         <div className="center-panel flex-1 flex flex-col bg-gray-800">
@@ -144,11 +258,26 @@ function MainLayout() {
           <div className="panel-header bg-gray-900 border-b border-gray-700 px-4 py-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-white">DICOM 查看器</h2>
-              {selectedSequence && (
+              {selectedLocalFile ? (
+                <div className="flex items-center gap-3">
+                  {loading && (
+                    <div className="flex items-center text-sm text-blue-400">
+                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      处理中...
+                    </div>
+                  )}
+                  <div className="text-sm text-gray-300">
+                    {selectedLocalFile.name}
+                  </div>
+                </div>
+              ) : selectedSequence ? (
                 <div className="text-sm text-gray-300">
                   {selectedSequence.seriesDescription}
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -161,7 +290,16 @@ function MainLayout() {
                   <div className="text-sm text-gray-400">{cornerstoneError}</div>
                 </div>
               </div>
-            ) : (
+            ) : selectedLocalFile?.imageId ? (
+              <DicomViewer
+                imageId={selectedLocalFile.imageId}
+                fileName={selectedLocalFile.name}
+                viewportType={Enums.ViewportType.STACK}
+                onError={(error) => {
+                  setCornerstoneError(error.message);
+                }}
+              />
+            ) : imageIds.length > 0 ? (
               <DicomViewer
                 imageIds={imageIds}
                 viewportType={Enums.ViewportType.STACK}
@@ -169,11 +307,19 @@ function MainLayout() {
                   setCornerstoneError(error.message);
                 }}
               />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-400">
+                <div className="text-center">
+                  <div className="text-4xl mb-4">🖼️</div>
+                  <div className="text-lg mb-2">请选择一个DICOM文件</div>
+                  <div className="text-sm">通过左侧面板选择本地文件或目录</div>
+                </div>
+              </div>
             )}
           </div>
 
           {/* 底部图像导航器 */}
-          {sequences.length > 0 && (
+          {sequences.length > 0 && activeTab === 'directory' && (
             <ImageNavigator
               sequences={sequences}
               selectedSequence={selectedSequence}

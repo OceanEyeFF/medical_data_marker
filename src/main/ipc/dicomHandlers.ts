@@ -5,6 +5,7 @@
 
 import { ipcMain } from 'electron';
 import { DicomService, DicomData } from '../services/dicomService.js';
+import { dicomFileService } from '../services/dicomFileService.js';
 
 export function registerDicomHandlers() {
   const dicomService = new DicomService();
@@ -43,5 +44,19 @@ export function registerDicomHandlers() {
     } catch (error: any) {
       return { success: false, error: error.message };
     }
+  });
+
+  /**
+   * 读取本地DICOM文件
+   */
+  ipcMain.handle('dicom:read-local-file', async (_event, filePath: string) => {
+    return await dicomFileService.readDicomFile(filePath);
+  });
+
+  /**
+   * 批量读取本地DICOM文件
+   */
+  ipcMain.handle('dicom:read-local-files', async (_event, filePaths: string[]) => {
+    return await dicomFileService.readDicomFiles(filePaths);
   });
 }

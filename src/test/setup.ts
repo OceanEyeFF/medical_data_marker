@@ -22,6 +22,20 @@ beforeAll(() => {
     selectDirectory: vi.fn().mockResolvedValue(null),
     getCurrentWorkDir: vi.fn().mockResolvedValue(null),
     setWorkDir: vi.fn().mockResolvedValue(undefined),
+    readLocalDicomFile: vi.fn().mockResolvedValue({
+      success: true,
+      data: new ArrayBuffer(1024),
+      fileName: 'test.dcm',
+      fileSize: 1024
+    }),
+    readLocalDicomFiles: vi.fn().mockResolvedValue({
+      success: true,
+      files: []
+    }),
+    selectDicomFile: vi.fn().mockResolvedValue({
+      filePath: '/test/file.dcm',
+      fileName: 'file.dcm'
+    }),
     generateId: vi.fn().mockReturnValue('test-id-123')
   };
 });

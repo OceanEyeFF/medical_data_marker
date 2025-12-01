@@ -49,6 +49,26 @@ interface ElectronAPI {
   selectDirectory: () => Promise<string | null>;
   getCurrentWorkDir: () => Promise<string | null>;
   setWorkDir: (path: string) => Promise<void>;
+  selectDicomFile: () => Promise<{ filePath: string; fileName: string } | null>;
+
+  // Local DICOM file operations (for Cornerstone3D rendering)
+  readLocalDicomFile: (filePath: string) => Promise<{
+    success: boolean;
+    data?: ArrayBuffer;
+    fileName?: string;
+    fileSize?: number;
+    error?: string;
+  }>;
+  readLocalDicomFiles: (filePaths: string[]) => Promise<{
+    success: boolean;
+    files: Array<{
+      filePath: string;
+      fileName: string;
+      data: ArrayBuffer;
+      fileSize: number;
+    }>;
+    error?: string;
+  }>;
 
   // WADO URI file access (for Cornerstone3D)
   wadoReadFile: (filePath: string) => Promise<ArrayBuffer>;
@@ -84,6 +104,11 @@ try {
     selectDirectory: createIPCHandler('dialog:selectDirectory'),
     getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
     setWorkDir: createIPCHandler('workdir:set'),
+    selectDicomFile: createIPCHandler('dialog:selectDicomFile'),
+
+    // Local DICOM file operations (for Cornerstone3D rendering)
+    readLocalDicomFile: (filePath: string) => ipcRenderer.invoke('dicom:read-local-file', filePath),
+    readLocalDicomFiles: (filePaths: string[]) => ipcRenderer.invoke('dicom:read-local-files', filePaths),
 
     // WADO URI file access (for Cornerstone3D)
     wadoReadFile: createIPCHandler('wado:read-file'),

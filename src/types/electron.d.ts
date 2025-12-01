@@ -20,6 +20,26 @@ declare global {
       selectDirectory: () => Promise<string | null>;
       getCurrentWorkDir: () => Promise<string | null>;
       setWorkDir: (path: string) => Promise<void>;
+      selectDicomFile: () => Promise<{ filePath: string; fileName: string } | null>;
+
+      // Local DICOM file operations (for Cornerstone3D rendering)
+      readLocalDicomFile: (filePath: string) => Promise<{
+        success: boolean;
+        data?: ArrayBuffer;
+        fileName?: string;
+        fileSize?: number;
+        error?: string;
+      }>;
+      readLocalDicomFiles: (filePaths: string[]) => Promise<{
+        success: boolean;
+        files: Array<{
+          filePath: string;
+          fileName: string;
+          data: ArrayBuffer;
+          fileSize: number;
+        }>;
+        error?: string;
+      }>;
 
       // Utility functions
       generateId: () => string;

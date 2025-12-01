@@ -85,5 +85,41 @@ export function registerDialogHandlers(): void {
     }
   });
 
+  /**
+   * 选择DICOM文件对话框
+   */
+  ipcMain.handle('dialog:selectDicomFile', async () => {
+    try {
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        title: '选择DICOM文件',
+        buttonLabel: '选择',
+        message: '请选择一个DICOM文件',
+        filters: [
+          { name: 'DICOM文件', extensions: ['dcm', 'dicom'] },
+          { name: '所有文件', extensions: ['*'] }
+        ]
+      });
+
+      if (result.canceled || result.filePaths.length === 0) {
+        return { success: true, data: null };
+      }
+
+      return {
+        success: true,
+        data: {
+          filePath: result.filePaths[0],
+          fileName: result.filePaths[0].split(/[\\/]/).pop() || ''
+        }
+      };
+    } catch (error: any) {
+      console.error('选择DICOM文件失败:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : '未知错误'
+      };
+    }
+  });
+
   console.log('对话框处理器注册完成');
 }
