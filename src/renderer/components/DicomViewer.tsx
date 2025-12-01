@@ -108,9 +108,8 @@ function DicomViewer({
         assertIsDefined(viewport, 'Viewport must be defined');
 
         // 让Cornerstone3D自动管理viewport尺寸
-        const element = elementRef.current;
+        // element变量已在上面声明，这里直接使用
         if (element) {
-          const rect = element.getBoundingClientRect();
           console.log('[DicomViewer] 容器尺寸:', {
             width: rect.width,
             height: rect.height

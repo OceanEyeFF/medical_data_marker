@@ -15,8 +15,13 @@ export async function initializeCornerstone(): Promise<void> {
   try {
     console.log('[Cornerstone3D] 开始初始化...');
 
-    // 1. 初始化核心组件
-    await csRenderInit();
+    // 1. 初始化核心组件（启用CPU fallback）
+    await csRenderInit({
+      rendering: {
+        // 启用CPU fallback以支持不支持WebGL的环境
+        enableCPURendering: true,
+      }
+    });
     console.log('[Cornerstone3D] 核心组件初始化完成');
 
     // 2. 初始化工具组件

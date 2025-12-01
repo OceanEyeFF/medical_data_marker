@@ -9,6 +9,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     root: './src/renderer',
     base: './',
+    optimizeDeps: {
+      exclude: [
+        // 排除Cornerstone3D的worker文件，避免找不到的问题
+        'decodeImageFrameWorker.js',
+      ]
+    },
     build: {
       outDir: '../../dist',
       emptyOutDir: true,
