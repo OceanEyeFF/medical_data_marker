@@ -4,8 +4,9 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { RenderingEngine, Enums } from '@cornerstonejs/core';
+import { RenderingEngine, Enums, cache } from '@cornerstonejs/core';
 import { initializeCornerstone } from '../utils/cornerstoneInit';
+import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 
 // 类型断言工具函数，避免TypeScript警告
 function assertIsDefined<T>(value: T, message?: string): asserts value is T {
@@ -86,8 +87,9 @@ function DicomViewer({
 
         // 记录渲染模式信息
         try {
-          const canvas = elementRef.current;
-          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          // 创建临时canvas来检查WebGL信息
+          const tempCanvas = document.createElement('canvas');
+          const gl = tempCanvas.getContext('webgl2') || tempCanvas.getContext('webgl');
           if (gl) {
             console.log('[DicomViewer] WebGL渲染模式信息:', {
               renderer: gl.getParameter(gl.RENDERER),
@@ -146,7 +148,7 @@ function DicomViewer({
           } else {
             // 检查id是否在cache中
             try {
-              const cached = cornerstone.cache.getImage(id);
+              const cached = cache.getImage(id);
               console.log(`[DicomViewer] ImageId "${id}" cache状态:`, {
                 inCache: !!cached,
                 rows: cached?.rows,

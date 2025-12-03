@@ -3,7 +3,7 @@
  * 适用于 Cornerstone3D v4.12.5
  */
 
-import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy } from '@cornerstonejs/core';
+import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy, cache } from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 import dicomParser from 'dicom-parser';
@@ -45,7 +45,13 @@ export async function initializeCornerstone(): Promise<void> {
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
 
-    // 4. 标记初始化完成
+    // 4. 将cache暴露到全局（便于调试和测试）
+    if (typeof window !== 'undefined') {
+      (window as any).cache = cache;
+      console.log('[Cornerstone3D] cache已暴露到全局 (window.cache)');
+    }
+
+    // 5. 标记初始化完成
     initialized = true;
     console.log('[Cornerstone3D] 初始化成功');
   } catch (error) {
@@ -79,3 +85,6 @@ export function isCornerstoneInitialized(): boolean {
 export function resetCornerstone(): void {
   initialized = false;
 }
+
+// 导出Cornerstone3D cache实例
+export { cache };

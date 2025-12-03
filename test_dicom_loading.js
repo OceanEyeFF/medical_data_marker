@@ -26,8 +26,10 @@ const testImageId = 'dicomfile:0';
 console.log('  测试ImageId:', testImageId);
 
 try {
-  // 尝试获取图像
-  const image = await cornerstone.cache.getImage(testImageId);
+  // 尝试从Cornerstone3D cache获取图像
+  // 注意：需要从@cornerstonejs/core导入cache和loadImage
+  const { cache, loadImage } = window;
+  const image = await cache.getImage(testImageId);
   if (image) {
     console.log('  ✅ 图像缓存中存在:', {
       rows: image?.rows,
@@ -38,7 +40,7 @@ try {
     });
   } else {
     console.log('  ⚠️  图像不在缓存中，尝试加载...');
-    const loadedImage = await cornerstone.loadImage(testImageId);
+    const loadedImage = await loadImage(testImageId);
     console.log('  ✅ 图像加载成功:', {
       rows: loadedImage?.rows,
       columns: loadedImage?.columns,
@@ -65,7 +67,7 @@ console.log('');
 // 5. 检查cache大小
 console.log('5. Cornerstone缓存:');
 try {
-  const cacheSize = cornerstone.cache.getImageIds();
+  const cacheSize = cache.getImageIds();
   console.log('  缓存的ImageIds:', cacheSize.length);
   cacheSize.forEach((id, i) => {
     console.log(`    [${i}] ${id}`);
