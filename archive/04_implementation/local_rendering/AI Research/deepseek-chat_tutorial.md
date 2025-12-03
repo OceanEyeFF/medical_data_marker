@@ -152,16 +152,12 @@ import dicomParser from 'dicom-parser';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 
 /**
- * Cornerstone3D 初始化配置
+ * Cornerstone3D 初始化配置 (Cornerstone3D v4.12.5+)
  * @param config - 可选配置项
  */
 export async function initializeCornerstone3D(config?: Cornerstone3DConfig) {
-  // 配置外部依赖注入
-  cornerstoneDICOMImageLoader.external.cornerstone = { imageLoader };
-  cornerstoneDICOMImageLoader.external.dicomParser = dicomParser;
-
-  // Web Worker配置（提高解码性能）
-  const workerConfig = {
+  // v4版本初始化方式：使用cornerstoneDICOMImageLoader.init()自动配置
+  cornerstoneDICOMImageLoader.init({
     maxWebWorkers: Math.max(1, navigator.hardwareConcurrency - 1),
     startWebWorkersOnDemand: true,
     taskConfiguration: {
@@ -171,20 +167,9 @@ export async function initializeCornerstone3D(config?: Cornerstone3DConfig) {
         strict: false
       }
     }
-  };
+  });
 
-  cornerstoneDICOMImageLoader.webWorkerManager.initialize(workerConfig);
-
-  // 注册DICOM图像加载器
-  imageLoader.registerImageLoader(
-    'wadouri',
-    cornerstoneDICOMImageLoader.wadouri.imageLoader
-  );
-
-  imageLoader.registerImageLoader(
-    'dicomfile',
-    cornerstoneDICOMImageLoader.wadouri.imageLoader
-  );
+  console.log('✅ DICOM图像加载器初始化完成');
 
   // 初始化Cornerstone3D渲染引擎
   await csRenderInit(config);
@@ -204,8 +189,8 @@ interface Cornerstone3DConfig {
 ```
 
 #### 调试建议
-1. **验证初始化**：检查控制台无错误日志，确认 `imageLoader.registerImageLoader` 调用成功
-2. **Web Worker状态**：访问 `cornerstoneDICOMImageLoader.webWorkerManager.getWorkerState()` 确认Worker已启动
+1. **验证初始化**：检查控制台无错误日志，确认 `cornerstoneDICOMImageLoader.init()` 调用成功
+2. **Web Worker状态**：检查浏览器开发者工具的Network面板，确认Web Worker脚本已加载（v4自动管理Web Worker）
 3. **内存监控**：使用Chrome DevTools Memory面板，确保无内存泄漏
 
 ---
