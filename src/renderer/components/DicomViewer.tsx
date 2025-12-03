@@ -160,17 +160,43 @@ function DicomViewer({
           }
         }
 
-        // 加载图像
+        // 🚀 显式加载图像到Cache（关键修复）
         try {
-          console.log('[DicomViewer] 开始加载图像栈...', {
-            imageIds: displayImageIds.length,
+          console.log('[DicomViewer] 开始加载图像到Cache...', {
+            imageCount: displayImageIds.length,
             sampleId: displayImageIds[0]
           });
+
+          // 加载第一张图像（可以扩展为并行加载多张）
+          const firstImageId = displayImageIds[0];
+          console.log('[DicomViewer] 正在加载首张图像:', firstImageId);
+
+          // 使用官方示例方式：cornerstoneDICOMImageLoader.wadouri.loadImage
+          await cornerstoneDICOMImageLoader.wadouri.loadImage(firstImageId).promise;
+          console.log('[DicomViewer] 首张图像预加载完成:', firstImageId);
+
+          // 根据官方示例，我们也可以预加载所有图像
+          if (displayImageIds.length > 1) {
+            console.log('[DicomViewer] 预加载剩余图像...');
+            const preloadPromises = displayImageIds.slice(1).map(async (imageId) => {
+              try {
+                await cornerstoneDICOMImageLoader.wadouri.loadImage(imageId).promise;
+              } catch (error) {
+                console.warn(`[DicomViewer] 预加载图像失败 ${imageId}:`, error);
+              }
+            });
+            await Promise.all(preloadPromises);
+            console.log('[DicomViewer] 所有图像预加载完成');
+          }
+
+          // 设置图像栈（现在图像已在Cache中）
+          console.log('[DicomViewer] 设置图像栈...');
           // @ts-expect-error - Cornerstone3D API可能因版本差异而变化
           viewport.setStack(displayImageIds);
           console.log('[DicomViewer] 图像栈设置成功');
+
         } catch (error) {
-          const errorMessage = `设置图像栈失败: ${error instanceof Error ? error.message : '未知错误'}`;
+          const errorMessage = `预加载图像失败: ${error instanceof Error ? error.message : '未知错误'}`;
           console.error('[DicomViewer]', errorMessage, error);
           setRenderError(errorMessage);
           setLoading(false);

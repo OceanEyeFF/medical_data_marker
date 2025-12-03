@@ -65,19 +65,30 @@ export async function initializeCornerstone(): Promise<void> {
 
         (window as any).cache = cache;
         (window as any).cornerstoneWADOImageLoader = cornerstoneDICOMImageLoader;
+        (window as any).checkImageInCache = checkImageInCache;
+        (window as any).debugLoadImage = debugLoadImage;
+        (window as any).listCachedImages = listCachedImages;
 
         console.log('[Cornerstone3D] ✅ cache已暴露到全局 (window.cache)');
         console.log('[Cornerstone3D] ✅ cornerstoneWADOImageLoader已暴露到全局');
-        console.log('[Cornerstone3D] 🎉 调试API已就绪');
-        console.log('[Cornerstone3D] 验证命令: typeof window.cache?.getImage === "function"');
+        console.log('[Cornerstone3D] ✅ checkImageInCache已暴露到全局');
+        console.log('[Cornerstone3D] ✅ debugLoadImage已暴露到全局');
+        console.log('[Cornerstone3D] ✅ listCachedImages已暴露到全局');
+        console.log('[Cornerstone3D] 🎉 完整调试API已就绪');
+        console.log('[Cornerstone3D] 验证命令:');
+        console.log('  - window.checkImageInCache("dicomfile:0")');
+        console.log('  - await window.debugLoadImage("dicomfile:0")');
+        console.log('  - window.listCachedImages()');
+        console.log('  - await window.cornerstoneWADOImageLoader.wadouri.loadImage("dicomfile:0")');
 
         // 立即验证暴露是否成功
         setTimeout(() => {
-          console.log('[Cornerstone3D] 延迟验证window.cache:', {
-            exists: !!(window as any).cache,
-            type: typeof (window as any).cache,
-            getImage: typeof (window as any).cache?.getImage,
-            getVolumes: typeof (window as any).cache?.getVolumes
+          console.log('[Cornerstone3D] 延迟验证window对象:', {
+            cache: !!(window as any).cache,
+            cornerstoneWADOImageLoader: !!(window as any).cornerstoneWADOImageLoader,
+            checkImageInCache: !!(window as any).checkImageInCache,
+            debugLoadImage: !!(window as any).debugLoadImage,
+            listCachedImages: !!(window as any).listCachedImages
           });
         }, 50);
       }, 100);
@@ -151,6 +162,113 @@ export function isCornerstoneInitialized(): boolean {
 
 export function resetCornerstone(): void {
   initialized = false;
+}
+
+/**
+ * 调试工具：检查图像是否在cache中
+ * @param imageId 图像ID
+ * @returns cache状态信息
+ */
+export function checkImageInCache(imageId: string): {
+  inCache: boolean;
+  image?: any;
+  error?: string;
+} {
+  try {
+    const image = cache.getImage(imageId);
+    return {
+      inCache: !!image,
+      image: image || undefined
+    };
+  } catch (error) {
+    return {
+      inCache: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+
+/**
+ * 调试工具：加载图像并验证
+ * @param imageId 图像ID
+ * @returns 加载的图像对象
+ */
+export async function debugLoadImage(imageId: string): Promise<any> {
+  console.log(`[Cornerstone3D Debug] 开始预加载图像: ${imageId}`);
+
+  // 首先检查是否已在cache中
+  const cacheStatus = checkImageInCache(imageId);
+  console.log(`[Cornerstone3D Debug] 缓存状态:`, cacheStatus);
+
+  if (cacheStatus.inCache) {
+    console.log(`[Cornerstone3D Debug] 图像已在cache中，直接返回`);
+    return cacheStatus.image;
+  }
+
+  // 使用官方DICOMImageLoader方式预加载图像
+  console.log(`[Cornerstone3D Debug] 调用cornerstoneDICOMImageLoader.wadouri.loadImage...`);
+  const result = await cornerstoneDICOMImageLoader.wadouri.loadImage(imageId);
+
+  console.log(`[Cornerstone3D Debug] 图像预加载完成:`, {
+    imageId,
+    promise: !!result?.promise,
+    cancelFn: typeof result?.cancelFn
+  });
+
+  // 从cache中获取图像对象
+  const cachedImage = cache.getImage(imageId);
+  console.log(`[Cornerstone3D Debug] 从cache获取图像:`, {
+    rows: cachedImage?.rows,
+    columns: cachedImage?.columns,
+    pixelData: cachedImage ? !!cachedImage.getPixelData?.() : false,
+    minPixelValue: cachedImage?.minPixelValue,
+    maxPixelValue: cachedImage?.maxPixelValue,
+    dataType: cachedImage?.getPixelData?.()?.constructor?.name,
+    windowCenter: cachedImage?.windowCenter,
+    windowWidth: cachedImage?.windowWidth
+  });
+
+  return cachedImage;
+}
+
+/**
+ * 调试工具：列出cache中的所有图像
+ */
+export function listCachedImages(): {
+  imageIds: string[];
+  count: number;
+  details: Array<{
+    id: string;
+    inCache: boolean;
+    error?: string;
+  }>;
+} {
+  try {
+    // 注意：Cornerstone3D Cache没有提供获取所有imageIds的公共API
+    // 这里我们简单地返回空数组，因为这个功能主要用于调试
+    const imageIds: string[] = [];
+    const details: Array<{ id: string; inCache: boolean; error?: string }> = [];
+
+    console.log(`[Cornerstone3D Debug] Cache中的图像:`, {
+      count: imageIds.length,
+      imageIds,
+      details,
+      note: '注意：Cornerstone3D Cache未提供获取所有imageIds的公共API'
+    });
+
+    return {
+      imageIds,
+      count: imageIds.length,
+      details
+    };
+  } catch (error) {
+    console.error(`[Cornerstone3D Debug] 获取cache列表失败:`, error);
+    return {
+      imageIds: [],
+      count: 0,
+      details: []
+    };
+  }
 }
 
 // 导出Cornerstone3D cache实例
