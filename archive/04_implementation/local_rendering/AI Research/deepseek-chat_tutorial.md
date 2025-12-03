@@ -309,7 +309,6 @@ export class DICOMFileManager {
 ```typescript
 // src/dicom/image-loader.ts
 import { imageLoader, metaData } from '@cornerstonejs/core';
-import { DicomMetadataStore } from '@cornerstonejs/dicom-image-loader';
 
 /**
  * DICOM图像加载器
@@ -398,7 +397,7 @@ export class DICOMImageLoader {
    * @returns 结构化元数据
    */
   private extractMetadata(imageId: string, image: any): DICOMMetadata {
-    // 从Cornerstone MetadataStore获取完整元数据
+    // 从Cornerstone3D元数据系统获取完整元数据（DICOM图像加载器自动注册提供者）
     const metadata = metaData.get('dicom', imageId) || {};
 
     // 关键DICOM标签提取
@@ -449,10 +448,18 @@ export class DICOMImageLoader {
   }
 
   /**
-   * 缓存元数据到DICOM MetadataStore
+   * 缓存元数据到Cornerstone3D元数据系统
+   * 注意：在Cornerstone3D v4中，DICOM图像加载器会自动注册元数据提供者
+   * 我们只需要通过 metaData.get('dicom', imageId) 读取即可
    */
   private cacheMetadata(imageId: string, metadata: DICOMMetadata): void {
-    DicomMetadataStore.addMetadata(imageId, metadata.rawMetadata);
+    // Cornerstone3D v4 自动处理元数据缓存
+    // 如果需要在元数据系统中添加自定义数据，可以使用：
+    // metaData.addProvider((type, imageId) => {
+    //   if (type === 'custom') {
+    //     return metadata.rawMetadata;
+    //   }
+    // });
   }
 }
 
@@ -659,7 +666,7 @@ export class ViewportManager {
 
 #### 调试建议
 1. **容器尺寸验证**：确保HTML容器有明确尺寸（width/height > 100px）
-2. **GPU支持检测**：使用 `utilities.isWebGL2Supported()` 验证WebGL2支持
+2. **GPU支持检测**：使用 `gl => !!gl.getExtension('WEBGL2')` 或 `document.createElement('canvas').getContext('webgl2')` 验证WebGL2支持
 3. **渲染性能**：监控FPS，复杂场景启用 `preferSizeOverAccuracy: true`
 
 ---

@@ -49,7 +49,8 @@ function DicomViewer({
 
   useEffect(() => {
     const initializeViewer = async () => {
-      if (initializedRef.current || displayImageIds.length === 0 || !elementRef.current) {
+      // 更严格的初始化检查
+      if (initializedRef.current === true || displayImageIds.length === 0 || !elementRef.current) {
         return;
       }
 
@@ -204,7 +205,7 @@ function DicomViewer({
         resizeObserverRef.current = null;
       }
 
-      // 销毁渲染引擎
+      // 销毁渲染引擎和WebGL上下文
       if (renderingEngineRef.current) {
         try {
           // 获取所有viewport并销毁
@@ -221,9 +222,31 @@ function DicomViewer({
         }
         renderingEngineRef.current = null;
       }
+
+      // 强制清理所有canvas WebGL上下文
+      try {
+        const canvases = elementRef.current?.querySelectorAll('canvas');
+        canvases?.forEach((canvas) => {
+          const gl = canvas.getContext('webgl');
+          if (gl) {
+            const loseContext = gl.getExtension('WEBGL_lose_context');
+            if (loseContext) {
+              loseContext.loseContext();
+            }
+          }
+          // 删除canvas元素
+          if (canvas.parentNode) {
+            canvas.parentNode.removeChild(canvas);
+          }
+        });
+      } catch (error) {
+        console.warn('[DicomViewer] 清理WebGL上下文时出错:', error);
+      }
+
       initializedRef.current = false;
     };
-  }, [displayImageIds, viewportType, onError, fileName]);
+    // 注意：移除fileName依赖，避免不必要的重新初始化
+  }, [displayImageIds, viewportType, onError]);
 
   return (
     <div className="relative">
