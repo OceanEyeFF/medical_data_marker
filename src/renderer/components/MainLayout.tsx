@@ -12,6 +12,7 @@ import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicom
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { DicomWorkflow } from '../utils/dicomWorkflow';
 import { dicomFileManager } from '../utils/dicomFileManager';
+import { ensureInitialization } from '../utils/cornerstoneInit';
 import { Enums } from '@cornerstonejs/core';
 
 function MainLayout() {
@@ -110,6 +111,10 @@ function MainLayout() {
     try {
       console.log('[MainLayout] 开始读取文件:', file.path);
 
+      // 确保Cornerstone3D已初始化（关键修复！）
+      console.log('[MainLayout] 确保Cornerstone3D已初始化...');
+      await ensureInitialization();
+
       // 通过IPC读取本地DICOM文件
       const result = await window.electronAPI.readLocalDicomFile(file.path);
 
@@ -126,10 +131,10 @@ function MainLayout() {
         fileSize: result.fileSize,
       });
 
-      // 注册文件到DicomFileManager
+      // 注册文件到DicomFileManager（现在Cornerstone3D已初始化）
       const imageId = dicomFileManager.registerFile(file.path, result.data);
 
-      console.log('[MainLayout] 文件已注册到wadouri:', imageId);
+      console.log('[MainLayout] ✅ 文件已注册到wadouri:', imageId);
 
       // 保存选中的文件信息
       setSelectedLocalFile({
@@ -138,7 +143,7 @@ function MainLayout() {
       });
 
     } catch (error) {
-      console.error('[MainLayout] 文件处理失败:', error);
+      console.error('[MainLayout] ❌ 文件处理失败:', error);
       setError(`处理DICOM文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
     } finally {
       setLoading(false);

@@ -11,7 +11,10 @@ import dicomParser from 'dicom-parser';
 let initialized = false;
 
 export async function initializeCornerstone(): Promise<void> {
-  if (initialized) return;
+  if (initialized) {
+    console.log('[Cornerstone3D] 已在初始化状态，直接返回');
+    return;
+  }
 
   try {
     console.log('[Cornerstone3D] 开始初始化...');
@@ -45,18 +48,82 @@ export async function initializeCornerstone(): Promise<void> {
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
 
-    // 4. 将cache暴露到全局（便于调试和测试）
-    if (typeof window !== 'undefined') {
-      (window as any).cache = cache;
-      console.log('[Cornerstone3D] cache已暴露到全局 (window.cache)');
-    }
-
-    // 5. 标记初始化完成
+    // 4. 标记初始化完成
     initialized = true;
     console.log('[Cornerstone3D] 初始化成功');
+
+    // 5. 延迟暴露核心API到全局（确保完全初始化后）
+    if (typeof window !== 'undefined') {
+      setTimeout(() => {
+        console.log('[Cornerstone3D] 开始暴露API到全局...');
+
+        // 详细检查cache实例
+        console.log('[Cornerstone3D] 当前cache类型:', typeof cache);
+        console.log('[Cornerstone3D] 当前cache构造函数:', cache?.constructor?.name);
+        console.log('[Cornerstone3D] cache.getImage方法:', typeof cache?.getImage);
+        console.log('[Cornerstone3D] cache.getVolumes方法:', typeof cache?.getVolumes);
+
+        (window as any).cache = cache;
+        (window as any).cornerstoneWADOImageLoader = cornerstoneDICOMImageLoader;
+
+        console.log('[Cornerstone3D] ✅ cache已暴露到全局 (window.cache)');
+        console.log('[Cornerstone3D] ✅ cornerstoneWADOImageLoader已暴露到全局');
+        console.log('[Cornerstone3D] 🎉 调试API已就绪');
+        console.log('[Cornerstone3D] 验证命令: typeof window.cache?.getImage === "function"');
+
+        // 立即验证暴露是否成功
+        setTimeout(() => {
+          console.log('[Cornerstone3D] 延迟验证window.cache:', {
+            exists: !!(window as any).cache,
+            type: typeof (window as any).cache,
+            getImage: typeof (window as any).cache?.getImage,
+            getVolumes: typeof (window as any).cache?.getVolumes
+          });
+        }, 50);
+      }, 100);
+    }
   } catch (error) {
     console.error('[Cornerstone3D] 初始化失败:', error);
+    initialized = false;  // 重置状态
     throw error;
+  }
+}
+
+/**
+ * 等待Cornerstone3D初始化完成
+ * @param timeout 超时时间（毫秒）
+ * @returns 初始化成功的Promise
+ */
+export async function waitForInitialization(timeout: number = 10000): Promise<boolean> {
+  const startTime = Date.now();
+
+  console.log('[Cornerstone3D] 等待初始化完成...');
+
+  while (!initialized) {
+    if (Date.now() - startTime > timeout) {
+      console.error('[Cornerstone3D] ❌ 初始化超时');
+      throw new Error('Cornerstone3D初始化超时');
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  // 额外等待确保API暴露完成
+  await new Promise(resolve => setTimeout(resolve, 200));
+
+  console.log('[Cornerstone3D] ✅ 初始化完成');
+  return true;
+}
+
+/**
+ * 确保Cornerstone3D已初始化，如果未初始化则先初始化
+ * @returns 初始化Promise
+ */
+export async function ensureInitialization(): Promise<void> {
+  if (!initialized) {
+    console.log('[Cornerstone3D] 未初始化，开始初始化...');
+    await initializeCornerstone();
+  } else {
+    console.log('[Cornerstone3D] 已初始化，直接使用');
   }
 }
 
