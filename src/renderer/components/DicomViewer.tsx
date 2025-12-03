@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { RenderingEngine, Enums, cache } from '@cornerstonejs/core';
-import { initializeCornerstone, waitForInitialization } from '../utils/cornerstoneInit';
+import { ensureInitialization } from '../utils/cornerstoneInit';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 
 // 类型断言工具函数，避免TypeScript警告
@@ -79,8 +79,10 @@ function DicomViewer({
           return;
         }
 
-        // 确保Cornerstone已初始化（使用waitForInitialization避免重复初始化）
-        await waitForInitialization();
+        // 🚀 确保Cornerstone3D已初始化（简化后的调用）
+        console.log('[DicomViewer] 确保Cornerstone3D已初始化...');
+        await ensureInitialization();
+        console.log('[DicomViewer] Cornerstone3D初始化完成');
 
         // 创建渲染引擎
         const renderingEngineId = 'medicalViewerEngine';

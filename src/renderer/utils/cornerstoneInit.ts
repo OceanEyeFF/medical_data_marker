@@ -3,14 +3,15 @@
  * 适用于 Cornerstone3D v4.12.5
  */
 
-import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy, cache } from '@cornerstonejs/core';
+import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy, cache, metaData, volumeLoader, cornerstoneStreamingImageVolumeLoader, cornerstoneStreamingDynamicImageVolumeLoader, utilities as csUtils } from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 import dicomParser from 'dicom-parser';
+import ptScalingMetaDataProvider from './ptScalingMetaDataProvider';
 
 let initialized = false;
 
-export async function initializeCornerstone(): Promise<void> {
+async function initializeCornerstone(): Promise<void> {
   if (initialized) {
     console.log('[Cornerstone3D] 已在初始化状态，直接返回');
     return;
@@ -19,15 +20,23 @@ export async function initializeCornerstone(): Promise<void> {
   try {
     console.log('[Cornerstone3D] 开始初始化...');
 
-    // 1. 初始化DICOM图像加载器 (重要：这是v4的正确方式!)
-    // 不需要手动设置external属性，init()函数会自动处理
+    // 1. 初始化元数据提供者 (参考官方样例)
+    initProviders();
+    console.log('[Cornerstone3D] 元数据提供者初始化完成');
+
+    // 2. 初始化DICOM图像加载器 (重要：这是v4的正确方式!)
+    // 官方样例显示使用简单初始化即可，所有WebWorker配置自动处理
     cornerstoneDICOMImageLoader.init({
       maxWebWorkers: Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)),
       strict: false
     });
     console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
 
-    // 2. 初始化核心渲染引擎
+    // 3. 初始化音量加载器 (参考官方样例)
+    initVolumeLoader();
+    console.log('[Cornerstone3D] 音量加载器初始化完成');
+
+    // 4. 初始化核心渲染引擎
     // 注意：useCPURendering现在是配置项，不是enableCPURendering
     await csRenderInit({
       debug: {
@@ -44,15 +53,15 @@ export async function initializeCornerstone(): Promise<void> {
     });
     console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
 
-    // 3. 初始化工具组件
+    // 5. 初始化工具组件
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
 
-    // 4. 标记初始化完成
+    // 6. 标记初始化完成
     initialized = true;
     console.log('[Cornerstone3D] 初始化成功');
 
-    // 5. 延迟暴露核心API到全局（确保完全初始化后）
+    // 7. 延迟暴露核心API到全局（确保完全初始化后）
     if (typeof window !== 'undefined') {
       setTimeout(() => {
         console.log('[Cornerstone3D] 开始暴露API到全局...');
@@ -100,30 +109,6 @@ export async function initializeCornerstone(): Promise<void> {
   }
 }
 
-/**
- * 等待Cornerstone3D初始化完成
- * @param timeout 超时时间（毫秒）
- * @returns 初始化成功的Promise
- */
-export async function waitForInitialization(timeout: number = 10000): Promise<boolean> {
-  const startTime = Date.now();
-
-  console.log('[Cornerstone3D] 等待初始化完成...');
-
-  while (!initialized) {
-    if (Date.now() - startTime > timeout) {
-      console.error('[Cornerstone3D] ❌ 初始化超时');
-      throw new Error('Cornerstone3D初始化超时');
-    }
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-
-  // 额外等待确保API暴露完成
-  await new Promise(resolve => setTimeout(resolve, 200));
-
-  console.log('[Cornerstone3D] ✅ 初始化完成');
-  return true;
-}
 
 /**
  * 确保Cornerstone3D已初始化，如果未初始化则先初始化
@@ -131,10 +116,19 @@ export async function waitForInitialization(timeout: number = 10000): Promise<bo
  */
 export async function ensureInitialization(): Promise<void> {
   if (!initialized) {
-    console.log('[Cornerstone3D] 未初始化，开始初始化...');
-    await initializeCornerstone();
+    console.log('[Cornerstone3D] 🔄 未初始化，开始主动初始化...');
+    const startTime = Date.now();
+    try {
+      await initializeCornerstone();
+      const duration = Date.now() - startTime;
+      console.log(`[Cornerstone3D] ✅ 初始化完成，耗时 ${duration}ms`);
+    } catch (error) {
+      const duration = Date.now() - startTime;
+      console.error(`[Cornerstone3D] ❌ 初始化失败 (耗时 ${duration}ms):`, error);
+      throw error;
+    }
   } else {
-    console.log('[Cornerstone3D] 已初始化，直接使用');
+    console.log('[Cornerstone3D] ✅ 已初始化，直接使用');
   }
 }
 
@@ -273,3 +267,46 @@ export function listCachedImages(): {
 
 // 导出Cornerstone3D cache实例
 export { cache };
+
+/**
+ * 初始化元数据提供者 (参考官方样例)
+ * 添加 PET 缩放元数据提供者和校准像素间距元数据提供者
+ */
+function initProviders(): void {
+  // 添加PET缩放元数据提供者 (优先级10000)
+  metaData.addProvider(
+    ptScalingMetaDataProvider.get.bind(ptScalingMetaDataProvider),
+    10000
+  );
+
+  // 添加校准像素间距元数据提供者 (优先级11000)
+  const { calibratedPixelSpacingMetadataProvider } = csUtils;
+  metaData.addProvider(
+    calibratedPixelSpacingMetadataProvider.get.bind(calibratedPixelSpacingMetadataProvider),
+    11000
+  );
+}
+
+/**
+ * 初始化音量加载器 (参考官方样例)
+ * 注册 Cornerstone 流式图像音量加载器
+ */
+function initVolumeLoader(): void {
+  // 注册未知音量加载器
+  // 使用类型断言解决TypeScript类型兼容性问题
+  volumeLoader.registerUnknownVolumeLoader(
+    cornerstoneStreamingImageVolumeLoader as any
+  );
+
+  // 注册具体的音量加载器
+  // 使用类型断言解决TypeScript类型兼容性问题
+  volumeLoader.registerVolumeLoader(
+    'cornerstoneStreamingImageVolume',
+    cornerstoneStreamingImageVolumeLoader as any
+  );
+
+  volumeLoader.registerVolumeLoader(
+    'cornerstoneStreamingDynamicImageVolume',
+    cornerstoneStreamingDynamicImageVolumeLoader as any
+  );
+}
