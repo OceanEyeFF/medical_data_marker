@@ -52,7 +52,7 @@ export class DicomService {
       }
 
       // 检查DICM标识符（位置128-132）
-      const dicmHeader = buffer.slice(128, 132).toString('ascii');
+      const dicmHeader = buffer.subarray(128, 132).toString('ascii');
       if (dicmHeader !== 'DICM') {
         console.warn(`不是有效的DICOM P10格式: ${filePath}, 前缀: "${dicmHeader}"`);
         return false;
