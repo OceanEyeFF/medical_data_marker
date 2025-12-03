@@ -35,18 +35,21 @@ export class DicomFileManager {
       // 创建Blob对象
       const blob = new Blob([fileData], { type: 'application/dicom' });
 
-      // 注册到wadouri的fileManager
-      const fileIndex = (cornerstoneWADOImageLoader.wadouri.fileManager.add(blob) as unknown) as number;
+      // 注册到wadouri的fileManager，直接返回"dicomfile:{index}"格式的imageId
+      const imageId = cornerstoneWADOImageLoader.wadouri.fileManager.add(blob);
 
-      // 缓存文件信息
+      // 从imageId中提取索引并缓存文件信息
+      const match = imageId.match(/^dicomfile:(\d+)$/);
+      if (!match) {
+        throw new Error(`无效的imageId格式: ${imageId}`);
+      }
+      const fileIndex = parseInt(match[1], 10);
+
       this.fileCache.set(filePath, {
         blob,
         index: fileIndex,
         fileName: filePath.split(/[\\/]/).pop() || 'unknown.dcm',
       });
-
-      // 生成dicomfile:协议的imageId
-      const imageId = `dicomfile:${fileIndex}`;
 
       console.log('[DicomFileManager] 文件已注册:', {
         filePath,

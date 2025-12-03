@@ -22,6 +22,7 @@ export interface DicomMetadata {
 
 export interface DicomData {
   filePath: string;
+  imageId: string;  // 注册到cornerstone的imageId
   metadata: DicomMetadata;
 }
 

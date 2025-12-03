@@ -1,11 +1,12 @@
 /**
- * Cornerstone3D初始化工具
- * 用于初始化Cornerstone3D渲染引擎
+ * Cornerstone3D 初始化工具
+ * 适用于 Cornerstone3D v4.12.5
  */
 
-import { init as csRenderInit, getRenderingEngines } from '@cornerstonejs/core';
+import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy } from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
-import { init as dicomImageLoaderInit } from '@cornerstonejs/dicom-image-loader';
+import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
+import dicomParser from 'dicom-parser';
 
 let initialized = false;
 
@@ -15,24 +16,38 @@ export async function initializeCornerstone(): Promise<void> {
   try {
     console.log('[Cornerstone3D] 开始初始化...');
 
-    // 1. 初始化核心组件（启用CPU fallback）
-    await csRenderInit({
-      rendering: {
-        // 启用CPU fallback以支持不支持WebGL的环境
-        enableCPURendering: true,
+    // 1. 初始化DICOM图像加载器 (重要：这是v4的正确方式!)
+    // 不需要手动设置external属性，init()函数会自动处理
+    cornerstoneDICOMImageLoader.init({
+      maxWebWorkers: Math.max(1, navigator.hardwareConcurrency - 1),
+      startWebWorkersOnDemand: true,
+      // 解码任务配置
+      taskConfiguration: {
+        decodeTask: {
+          initializeCodecsOnStartup: false,
+          usePDFJS: false,
+          strict: false
+        }
       }
     });
-    console.log('[Cornerstone3D] 核心组件初始化完成');
+    console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
 
-    // 2. 初始化工具组件
+    // 2. 初始化核心渲染引擎
+    // 注意：useCPURendering现在是配置项，不是enableCPURendering
+    await csRenderInit({
+      rendering: {
+        // 使用CPU渲染作为fallback（对于不支持WebGL的环境）
+        useCPURendering: false,  // 优先使用GPU，WebGL不可用时会自动切换
+        preferSizeOverAccuracy: false,
+        // 使用新的contextPool渲染引擎
+        renderingEngineMode: 'contextPool'
+      }
+    });
+    console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
+
+    // 3. 初始化工具组件
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
-
-    // 3. 初始化DICOM图像加载器
-    dicomImageLoaderInit({
-      maxWebWorkers: navigator.hardwareConcurrency || 1,
-    });
-    console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
 
     // 4. 标记初始化完成
     initialized = true;
@@ -41,6 +56,24 @@ export async function initializeCornerstone(): Promise<void> {
     console.error('[Cornerstone3D] 初始化失败:', error);
     throw error;
   }
+}
+
+/**
+ * 切换CPU渲染模式
+ * @param enabled 是否启用CPU渲染
+ */
+export function enableCPURendering(enabled: boolean): void {
+  setUseCPURendering(enabled);
+  console.log(`[Cornerstone3D] CPU渲染模式: ${enabled ? '已启用' : '已禁用'}`);
+}
+
+/**
+ * 切换大小优先模式
+ * @param enabled 是否启用大小优先
+ */
+export function enablePreferSizeOverAccuracy(enabled: boolean): void {
+  setPreferSizeOverAccuracy(enabled);
+  console.log(`[Cornerstone3D] 大小优先模式: ${enabled ? '已启用' : '已禁用'}`);
 }
 
 export function isCornerstoneInitialized(): boolean {

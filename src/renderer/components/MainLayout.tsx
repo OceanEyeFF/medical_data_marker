@@ -37,10 +37,15 @@ function MainLayout() {
     }
 
     return selectedSequence.images.map(image => {
-      // 将文件路径转换为WADO URL
-      // 注意：wadouri: 协议是Cornerstone3D的标准方式
-      // 但在Electron中可能有限制，我们使用简单格式
-      return `wadouri:${image.filePath}`;
+      // 使用预注册的imageId (dicomfile:格式)
+      // 这些imageId在DicomWorkflow中已经注册到fileManager
+      if (image.imageId) {
+        return image.imageId;
+      }
+
+      // 备用方案：如果没有imageId，使用文件名作为标识符
+      console.warn('图像缺少imageId:', image.filePath);
+      return `unknown:${image.filePath}`;
     });
   }, [selectedSequence]);
 
