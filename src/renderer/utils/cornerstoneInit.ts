@@ -19,22 +19,18 @@ export async function initializeCornerstone(): Promise<void> {
     // 1. 初始化DICOM图像加载器 (重要：这是v4的正确方式!)
     // 不需要手动设置external属性，init()函数会自动处理
     cornerstoneDICOMImageLoader.init({
-      maxWebWorkers: Math.max(1, navigator.hardwareConcurrency - 1),
-      startWebWorkersOnDemand: true,
-      // 解码任务配置
-      taskConfiguration: {
-        decodeTask: {
-          initializeCodecsOnStartup: false,
-          usePDFJS: false,
-          strict: false
-        }
-      }
+      maxWebWorkers: Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)),
+      strict: false
     });
     console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
 
     // 2. 初始化核心渲染引擎
     // 注意：useCPURendering现在是配置项，不是enableCPURendering
     await csRenderInit({
+      debug: {
+        // 开发环境关闭stats overlay
+        statsOverlay: false,
+      },
       rendering: {
         // 使用CPU渲染作为fallback（对于不支持WebGL的环境）
         useCPURendering: false,  // 优先使用GPU，WebGL不可用时会自动切换
