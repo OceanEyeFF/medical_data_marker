@@ -83,6 +83,23 @@ function DicomViewer({
 
         // 创建渲染引擎
         const renderingEngineId = 'medicalViewerEngine';
+
+        // 记录渲染模式信息
+        try {
+          const canvas = elementRef.current;
+          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          if (gl) {
+            console.log('[DicomViewer] WebGL渲染模式信息:', {
+              renderer: gl.getParameter(gl.RENDERER),
+              vendor: gl.getParameter(gl.VENDOR),
+              version: gl.getParameter(gl.VERSION),
+              useCPURendering: '当前强制使用CPU渲染模式（VMware优化）'
+            });
+          }
+        } catch (glError) {
+          console.log('[DicomViewer] 无法获取WebGL信息:', glError);
+        }
+
         const renderingEngine = new RenderingEngine(renderingEngineId);
         renderingEngineRef.current = renderingEngine;
 
@@ -120,12 +137,24 @@ function DicomViewer({
           viewport.resize();
         }
 
-        // 验证图像ID格式
+        // 验证图像ID格式并检查cache
         console.log('[DicomViewer] 验证图像ID格式...', { imageIds: displayImageIds });
         for (const id of displayImageIds) {
           if (typeof id !== 'string' ||
               (!id.startsWith('wadouri:') && !id.startsWith('wadors:') && !id.startsWith('dicomfile:'))) {
             console.warn('[DicomViewer] 图像ID格式可能不正确:', id);
+          } else {
+            // 检查id是否在cache中
+            try {
+              const cached = cornerstone.cache.getImage(id);
+              console.log(`[DicomViewer] ImageId "${id}" cache状态:`, {
+                inCache: !!cached,
+                rows: cached?.rows,
+                columns: cached?.columns
+              });
+            } catch (cacheError) {
+              console.log(`[DicomViewer] ImageId "${id}" 不在缓存中，正常的`);
+            }
           }
         }
 

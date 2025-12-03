@@ -33,7 +33,7 @@ export async function initializeCornerstone(): Promise<void> {
       },
       rendering: {
         // 使用CPU渲染作为fallback（对于不支持WebGL的环境）
-        useCPURendering: false,  // 优先使用GPU，WebGL不可用时会自动切换
+        useCPURendering: true,  // VMware环境下强制使用CPU渲染，提高稳定性
         preferSizeOverAccuracy: false,
         // 使用新的contextPool渲染引擎
         renderingEngineMode: 'contextPool'
