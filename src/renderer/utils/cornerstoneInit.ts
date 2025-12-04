@@ -11,6 +11,16 @@ import ptScalingMetaDataProvider from './ptScalingMetaDataProvider';
 
 let initialized = false;
 
+/**
+ * peerImport函数 - 用于动态加载peer模块
+ * 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
+ */
+async function peerImport(moduleId: string): Promise<any> {
+  console.log(`[Cornerstone3D] peerImport: ${moduleId}`);
+  // 简单实现，返回null表示不支持
+  return null;
+}
+
 async function initializeCornerstone(): Promise<void> {
   if (initialized) {
     console.log('[Cornerstone3D] 已在初始化状态，直接返回');
@@ -24,36 +34,34 @@ async function initializeCornerstone(): Promise<void> {
     initProviders();
     console.log('[Cornerstone3D] 元数据提供者初始化完成');
 
-    // 2. 初始化DICOM图像加载器 (重要：这是v4的正确方式!)
-    // 官方样例显示使用简单初始化即可，所有WebWorker配置自动处理
-    cornerstoneDICOMImageLoader.init({
-      maxWebWorkers: Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)),
-      strict: false
-    });
-    console.log('[Cornerstone3D] DICOM图像加载器初始化完成');
+    // 2. 初始化DICOM图像加载器 (官方无参数调用)
+    // 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
+    cornerstoneDICOMImageLoader.init();
+    console.log('[Cornerstone3D] DICOM图像加载器初始化完成（官方标准配置）');
 
     // 3. 初始化音量加载器 (参考官方样例)
     initVolumeLoader();
     console.log('[Cornerstone3D] 音量加载器初始化完成');
 
-    // 4. 初始化核心渲染引擎
-    // 注意：useCPURendering现在是配置项，不是enableCPURendering
+    // 4. 初始化核心渲染引擎 (强制CPU渲染)
+    // VMware环境下强制使用CPU渲染，避免WebGL上下文问题
+    console.log('[Cornerstone3D] 使用CPU渲染模式（VMware环境优化）');
     await csRenderInit({
+      peerImport,
       debug: {
-        // 开发环境关闭stats overlay
         statsOverlay: false,
       },
       rendering: {
-        // 使用CPU渲染作为fallback（对于不支持WebGL的环境）
-        useCPURendering: true,  // VMware环境下强制使用CPU渲染，提高稳定性
+        useCPURendering: true,  // 强制使用CPU渲染
         preferSizeOverAccuracy: false,
-        // 使用新的contextPool渲染引擎
         renderingEngineMode: 'contextPool'
       }
     });
-    console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
+    console.log('[Cornerstone3D] 核心渲染引擎初始化完成（CPU渲染）');
 
     // 5. 初始化工具组件
+    // 对于平面DICOM查看，polySeg不是必需的，使用默认配置即可
+    // 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
 
@@ -61,46 +69,17 @@ async function initializeCornerstone(): Promise<void> {
     initialized = true;
     console.log('[Cornerstone3D] 初始化成功');
 
-    // 7. 延迟暴露核心API到全局（确保完全初始化后）
+    // 7. 暴露核心API到全局（同步暴露）
     if (typeof window !== 'undefined') {
-      setTimeout(() => {
-        console.log('[Cornerstone3D] 开始暴露API到全局...');
+      console.log('[Cornerstone3D] 暴露API到全局...');
 
-        // 详细检查cache实例
-        console.log('[Cornerstone3D] 当前cache类型:', typeof cache);
-        console.log('[Cornerstone3D] 当前cache构造函数:', cache?.constructor?.name);
-        console.log('[Cornerstone3D] cache.getImage方法:', typeof cache?.getImage);
-        console.log('[Cornerstone3D] cache.getVolumes方法:', typeof cache?.getVolumes);
+      (window as any).cache = cache;
+      (window as any).cornerstoneWADOImageLoader = cornerstoneDICOMImageLoader;
+      (window as any).checkImageInCache = checkImageInCache;
+      (window as any).debugLoadImage = debugLoadImage;
+      (window as any).listCachedImages = listCachedImages;
 
-        (window as any).cache = cache;
-        (window as any).cornerstoneWADOImageLoader = cornerstoneDICOMImageLoader;
-        (window as any).checkImageInCache = checkImageInCache;
-        (window as any).debugLoadImage = debugLoadImage;
-        (window as any).listCachedImages = listCachedImages;
-
-        console.log('[Cornerstone3D] ✅ cache已暴露到全局 (window.cache)');
-        console.log('[Cornerstone3D] ✅ cornerstoneWADOImageLoader已暴露到全局');
-        console.log('[Cornerstone3D] ✅ checkImageInCache已暴露到全局');
-        console.log('[Cornerstone3D] ✅ debugLoadImage已暴露到全局');
-        console.log('[Cornerstone3D] ✅ listCachedImages已暴露到全局');
-        console.log('[Cornerstone3D] 🎉 完整调试API已就绪');
-        console.log('[Cornerstone3D] 验证命令:');
-        console.log('  - window.checkImageInCache("dicomfile:0")');
-        console.log('  - await window.debugLoadImage("dicomfile:0")');
-        console.log('  - window.listCachedImages()');
-        console.log('  - await window.cornerstoneWADOImageLoader.wadouri.loadImage("dicomfile:0")');
-
-        // 立即验证暴露是否成功
-        setTimeout(() => {
-          console.log('[Cornerstone3D] 延迟验证window对象:', {
-            cache: !!(window as any).cache,
-            cornerstoneWADOImageLoader: !!(window as any).cornerstoneWADOImageLoader,
-            checkImageInCache: !!(window as any).checkImageInCache,
-            debugLoadImage: !!(window as any).debugLoadImage,
-            listCachedImages: !!(window as any).listCachedImages
-          });
-        }, 50);
-      }, 100);
+      console.log('[Cornerstone3D] ✅ 完整调试API已就绪');
     }
   } catch (error) {
     console.error('[Cornerstone3D] 初始化失败:', error);
@@ -290,6 +269,7 @@ function initProviders(): void {
 /**
  * 初始化音量加载器 (参考官方样例)
  * 注册 Cornerstone 流式图像音量加载器
+ * 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initVolumeLoader.js
  */
 function initVolumeLoader(): void {
   // 注册未知音量加载器
