@@ -246,26 +246,17 @@ function DicomViewer({
           renderingMode: 'contextPool'
         });
 
-        // ⏱️ 增加超时检测到15秒（VMware环境下可能较慢）
-        const LOADING_TIMEOUT = 15000; // 15秒超时
-        console.log(`[DicomViewer] 设置超时为 ${LOADING_TIMEOUT / 1000} 秒`);
-
-        const timeoutPromise = new Promise((_, reject) => {
-          setTimeout(() => {
-            reject(new Error(`图像加载超时 (${LOADING_TIMEOUT / 1000}秒)，当前文件: ${fileName || '未知'}\n\n可能原因：\n• Cornerstone3D内部处理卡住\n• VMware环境兼容性问题\n• 渲染引擎初始化失败\n• 内存不足`));
-          }, LOADING_TIMEOUT);
-        });
-
-        // 竞态执行：setStack vs 超时
-        console.log(`[DicomViewer] 开始调用 setStack，图像ID: ${displayImageIds[0]}`);
+        // 直接使用setStack，它内部有自己的错误处理机制
+        console.log(`[DicomViewer] 开始调用 setStack，图像数量: ${displayImageIds.length}`);
         console.log(`[DicomViewer] viewport类型:`, stackViewport.constructor.name);
 
-        const setStackPromise = stackViewport.setStack(displayImageIds, 0);
-        console.log('[DicomViewer] setStack Promise 已创建，等待完成...');
+        // setStack返回Promise<string>，直接await获取结果
+        // 如果加载失败，setStack会抛出异常，我们可以用try-catch捕获
+        const currentImageId = await stackViewport.setStack(displayImageIds, 0);
+        console.log('[DicomViewer] ✅ 图像栈设置成功，当前图像ID:', currentImageId);
 
-        const imageId = await Promise.race([setStackPromise, timeoutPromise]) as string;
-
-        console.log('[DicomViewer] ✅ 图像栈设置成功，当前图像ID:', imageId);
+        // 使用从setStack返回的图像ID
+        const imageId = currentImageId;
 
         // 🎯 关键修复：设置 VOI（窗宽窗位）- 使用DICOM元数据或默认值
         console.log('[DicomViewer] 设置 VOI（窗宽窗位）...');
