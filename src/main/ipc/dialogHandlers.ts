@@ -5,6 +5,8 @@
 
 import { dialog } from 'electron';
 import { ipcMain } from 'electron';
+import { homedir } from 'os';
+import { accessSync, constants } from 'fs';
 
 /**
  * 注册对话框相关的IPC处理器
@@ -17,20 +19,37 @@ export function registerDialogHandlers(): void {
    */
   ipcMain.handle('dialog:selectDirectory', async () => {
     try {
+      // Linux下目录选择优化：只保留必要属性
       const result = await dialog.showOpenDialog({
-        properties: ['openDirectory', 'createDirectory'],
+        properties: ['openDirectory'],  // Linux下只使用openDirectory，避免createDirectory冲突
         title: '选择工作目录',
         buttonLabel: '选择',
-        message: '请选择包含DICOM文件的工作目录'
+        message: '请选择包含DICOM文件的工作目录',
+        defaultPath: homedir()  // 设置默认路径为用户主目录
       });
 
       if (result.canceled || result.filePaths.length === 0) {
+        console.log('用户取消了目录选择');
         return { success: true, data: null };
+      }
+
+      const selectedPath = result.filePaths[0];
+      console.log('用户选择了目录:', selectedPath);
+
+      // 验证目录是否可读
+      try {
+        accessSync(selectedPath, constants.R_OK);
+      } catch (accessError) {
+        console.error('目录访问权限错误:', accessError);
+        return {
+          success: false,
+          error: `无法访问目录 "${selectedPath}"，请检查权限或尝试选择其他目录`
+        };
       }
 
       return {
         success: true,
-        data: result.filePaths[0]
+        data: selectedPath
       };
     } catch (error: any) {
       console.error('选择目录失败:', error);
