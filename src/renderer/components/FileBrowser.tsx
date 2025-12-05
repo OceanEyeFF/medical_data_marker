@@ -11,9 +11,21 @@ interface FileBrowserProps {
   workDir: string | null;
   onSelectDirectory: (modality: ModalityDirectory, dirId: string) => void;
   onSelectWorkDir?: () => void;
+  manualPathMode?: boolean;
+  setManualPathMode?: (enabled: boolean) => void;
+  manualPath?: string;
+  setManualPath?: (path: string) => void;
 }
 
-function FileBrowser({ workDir, onSelectDirectory, onSelectWorkDir }: FileBrowserProps) {
+function FileBrowser({
+  workDir,
+  onSelectDirectory,
+  onSelectWorkDir,
+  manualPathMode = false,
+  setManualPathMode,
+  manualPath = '',
+  setManualPath
+}: FileBrowserProps) {
   const {
     modalityDirectories,
     loading,
@@ -71,15 +83,46 @@ function FileBrowser({ workDir, onSelectDirectory, onSelectWorkDir }: FileBrowse
       <div className="workdir-header p-4 border-b border-gray-200 bg-gray-50">
         <div className="flex items-center gap-2 mb-2">
           <span className="text-sm font-semibold text-gray-700">工作目录</span>
+
+          {/* 手动输入模式切换按钮 */}
+          <button
+            className={`text-xs px-2 py-1 rounded-md transition-colors duration-200 focus:outline-none focus:ring-2 ${
+              manualPathMode
+                ? 'bg-orange-500 text-white hover:bg-orange-600 focus:ring-orange-500'
+                : 'bg-gray-200 text-gray-700 hover:bg-gray-300 focus:ring-gray-400'
+            }`}
+            onClick={() => setManualPathMode?.(!manualPathMode)}
+            title="切换到手动输入模式"
+          >
+            {manualPathMode ? '对话框' : '手动输入'}
+          </button>
+
           <button
             className="text-xs px-3 py-1 bg-blue-500 text-white rounded-md
                        hover:bg-blue-600 transition-colors duration-200
                        focus:outline-none focus:ring-2 focus:ring-blue-500"
             onClick={onSelectWorkDir}
           >
-            选择
+            {manualPathMode ? '确认' : '选择'}
           </button>
         </div>
+
+        {/* 手动输入模式 */}
+        {manualPathMode && (
+          <div className="mb-2">
+            <input
+              type="text"
+              value={manualPath}
+              onChange={(e) => setManualPath?.(e.target.value)}
+              placeholder="请输入目录路径，例如: /home/user/DICOM"
+              className="w-full text-xs p-2 border border-gray-300 rounded
+                         focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <div className="text-xs text-gray-500 mt-1">
+              提示: 可以从文件管理器复制路径粘贴到这里
+            </div>
+          </div>
+        )}
 
         {workDir ? (
           <div

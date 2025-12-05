@@ -19,14 +19,23 @@ export function registerDialogHandlers(): void {
    */
   ipcMain.handle('dialog:selectDirectory', async () => {
     try {
-      // Linux下目录选择优化：只保留必要属性
+      // Linux下目录选择优化：只使用有效属性
+      console.log('[DEBUG] 开始显示目录选择对话框...');
+      console.log('[DEBUG] 目标属性:', ['openDirectory', 'createDirectory']);
+      console.log('[DEBUG] 默认路径:', homedir());
+
       const result = await dialog.showOpenDialog({
-        properties: ['openDirectory'],  // Linux下只使用openDirectory，避免createDirectory冲突
+        properties: [
+          'openDirectory',          // 打开目录
+          'createDirectory',        // 创建目录（有些Linux发行版需要这个）
+        ],
         title: '选择工作目录',
         buttonLabel: '选择',
         message: '请选择包含DICOM文件的工作目录',
-        defaultPath: homedir()  // 设置默认路径为用户主目录
+        defaultPath: homedir()       // 设置默认路径为用户主目录
       });
+
+      console.log('[DEBUG] 对话框返回结果:', result);
 
       if (result.canceled || result.filePaths.length === 0) {
         console.log('用户取消了目录选择');

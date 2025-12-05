@@ -21,6 +21,8 @@ function MainLayout() {
   const [activeTab, setActiveTab] = useState<'directory' | 'local'>('local');
   const [selectedLocalFile, setSelectedLocalFile] = useState<SelectedFile & { imageId?: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [manualPathMode, setManualPathMode] = useState(false);
+  const [manualPath, setManualPath] = useState('');
   const isElectronReady = useElectronAPI();
 
   const {
@@ -54,6 +56,16 @@ function MainLayout() {
    * 处理工作目录选择
    */
   const handleWorkDirSelect = async () => {
+    // 如果是手动输入模式
+    if (manualPathMode) {
+      if (!manualPath.trim()) {
+        setError('请输入目录路径');
+        return;
+      }
+      setWorkDir(manualPath.trim());
+      return;
+    }
+
     // Wait for Electron API to be ready if not already
     if (!isElectronReady) {
       setError('正在等待Electron环境初始化，请稍候...');
@@ -74,6 +86,8 @@ function MainLayout() {
     } catch (error) {
       console.error('选择目录失败:', error);
       setError(error instanceof Error ? error.message : String(error));
+      // 如果对话框失败，提示用户使用手动输入模式
+      setError(`选择目录失败: ${error instanceof Error ? error.message : String(error)}\n\n如果文件对话框无法选择文件夹，请尝试使用"手动输入"模式。`);
     }
   };
 
@@ -257,6 +271,10 @@ function MainLayout() {
                 workDir={workDir}
                 onSelectDirectory={handleSelectDirectory}
                 onSelectWorkDir={handleWorkDirSelect}
+                manualPathMode={manualPathMode}
+                setManualPathMode={setManualPathMode}
+                manualPath={manualPath}
+                setManualPath={setManualPath}
               />
             )}
           </div>
