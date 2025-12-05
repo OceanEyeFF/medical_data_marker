@@ -1,0 +1,220 @@
+VM6:31 [Preload] Starting preload script initialization...
+VM6:32 [Preload] contextBridge available: true
+VM6:33 [Preload] ipcRenderer available: true
+VM6:60 [Preload] Successfully exposed electronAPI to global window
+VM6:70 [Preload] Dispatched electronAPIReady event on window
+chunk-PJEEZAML.js?v=6f534062:21551 Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+useElectronAPI.ts:27 [useElectronAPI] Electron API is ready!
+useElectronAPI.ts:27 [useElectronAPI] Electron API is ready!
+useElectronAPI.ts:27 [useElectronAPI] Electron API is ready!
+useElectronAPI.ts:27 [useElectronAPI] Electron API is ready!
+useElectronAPI.ts:27 [useElectronAPI] Electron API is ready!
+MainLayout.tsx:112 [MainLayout] 开始读取文件: /home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100011.dcm
+MainLayout.tsx:115 [MainLayout] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:146 [Cornerstone3D] 🔄 未初始化，开始主动初始化...
+cornerstoneInit.ts:79 [Cornerstone3D] 开始初始化...
+cornerstoneInit.ts:83 [Cornerstone3D] 元数据提供者初始化完成
+cornerstoneInit.ts:88 [Cornerstone3D] DICOM图像加载器初始化完成（官方标准配置）
+cornerstoneInit.ts:92 [Cornerstone3D] 音量加载器初始化完成
+cornerstoneInit.ts:97 [Cornerstone3D] ）
+cornerstoneInit.ts:98 CornerstoneRender: using GPU rendering
+FileSelector.tsx:53 [FileSelector] 文件已选择: {id: 'dd746571-5b6e-4987-9a80-e8d5941e8070', name: 'image-000100011.dcm', path: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100011.dcm', size: 0, type: 'application/dicom'}
+cornerstoneInit.ts:108 [Cornerstone3D] 核心渲染引擎初始化完成
+cornerstoneInit.ts:114 [Cornerstone3D] 工具组件初始化完成
+cornerstoneInit.ts:118 [Cornerstone3D] 初始化成功
+cornerstoneInit.ts:122 [Cornerstone3D] 暴露API到全局...
+cornerstoneInit.ts:130 [Cornerstone3D] ✅ 完整调试API已就绪
+cornerstoneInit.ts:151 [Cornerstone3D] ✅ 初始化完成，耗时 175ms
+MainLayout.tsx:129 [MainLayout] 文件读取成功: {fileName: 'image-000100011.dcm', fileSize: 527684}
+dicomFileManager.ts:54 [DicomFileManager] 文件已注册: {filePath: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100011.dcm', fileName: 'image-000100011.dcm', fileIndex: 0, imageId: 'dicomfile:0'}
+MainLayout.tsx:137 [MainLayout] ✅ 文件已注册到wadouri: dicomfile:0
+DicomViewer.tsx:146 [DicomViewer] 开始初始化渲染引擎... {imageCount: 1, fileName: 'image-000100011.dcm', sampleId: 'dicomfile:0'}
+DicomViewer.tsx:160 [DicomViewer] 容器尺寸: {width: 145.75, height: 500}
+DicomViewer.tsx:172 [DicomViewer] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+DicomViewer.tsx:453 [DicomViewer] 清理渲染引擎... (挂载次数: 1, 是否完全卸载: true)
+DicomViewer.tsx:146 [DicomViewer] 开始初始化渲染引擎... {imageCount: 1, fileName: 'image-000100011.dcm', sampleId: 'dicomfile:0'}
+DicomViewer.tsx:160 [DicomViewer] 容器尺寸: {width: 145.75, height: 500}
+DicomViewer.tsx:172 [DicomViewer] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+DicomViewer.tsx:174 [DicomViewer] Cornerstone3D初始化完成
+DicomViewer.tsx:185 [DicomViewer] WebGL渲染模式信息: {renderer: 'WebKit WebGL', vendor: 'WebKit', version: 'WebGL 1.0 (OpenGL ES 2.0 Chromium)'}
+DicomViewer.tsx:174 [DicomViewer] Cornerstone3D初始化完成
+DicomViewer.tsx:185 [DicomViewer] WebGL渲染模式信息: {renderer: 'WebKit WebGL', vendor: 'WebKit', version: 'WebGL 1.0 (OpenGL ES 2.0 Chromium)'}
+DicomViewer.tsx:226 [DicomViewer] 容器尺寸: {width: 145.75, height: 500}
+DicomViewer.tsx:236 [DicomViewer] 验证图像ID格式... {imageIds: Array(1)}
+DicomViewer.tsx:245 [DicomViewer] ImageId "dicomfile:0" cache状态: {inCache: false, rows: undefined, columns: undefined}
+DicomViewer.tsx:258 [DicomViewer] 检测到 dicomfile: 协议，执行诊断...
+DicomViewer.tsx:26 === dicomfile 协议诊断 ===
+DicomViewer.tsx:29 1. 图像ID: dicomfile:0
+DicomViewer.tsx:35 2. 解析结果: {scheme: 'dicomfile', url: '0'}
+DicomViewer.tsx:40 3. 文件索引: 0
+DicomViewer.tsx:46 4. 文件管理器状态: {hasFileManager: true, fileExists: true, fileType: 'Blob', fileSize: 527684}
+DicomViewer.tsx:55 5. 测试 FileReader...
+DicomViewer.tsx:226 [DicomViewer] 容器尺寸: {width: 145.75, height: 500}
+DicomViewer.tsx:236 [DicomViewer] 验证图像ID格式... {imageIds: Array(1)}
+DicomViewer.tsx:245 [DicomViewer] ImageId "dicomfile:0" cache状态: {inCache: false, rows: undefined, columns: undefined}
+DicomViewer.tsx:258 [DicomViewer] 检测到 dicomfile: 协议，执行诊断...
+DicomViewer.tsx:26 === dicomfile 协议诊断 ===
+DicomViewer.tsx:29 1. 图像ID: dicomfile:0
+DicomViewer.tsx:35 2. 解析结果: {scheme: 'dicomfile', url: '0'}
+DicomViewer.tsx:40 3. 文件索引: 0
+DicomViewer.tsx:46 4. 文件管理器状态: {hasFileManager: true, fileExists: true, fileType: 'Blob', fileSize: 527684}
+DicomViewer.tsx:55 5. 测试 FileReader...
+DicomViewer.tsx:59 ✅ FileReader 成功，文件大小: 527684
+DicomViewer.tsx:267 [DicomViewer] 设置图像栈...
+DicomViewer.tsx:268 [DicomViewer] 当前渲染引擎信息: {id: 'medicalViewerEngine', renderingMode: 'contextPool'}
+DicomViewer.tsx:274 [DicomViewer] 开始调用 setStack，图像数量: 1
+DicomViewer.tsx:275 [DicomViewer] viewport类型: StackViewport
+DicomViewer.tsx:59 ✅ FileReader 成功，文件大小: 527684
+DicomViewer.tsx:267 [DicomViewer] 设置图像栈...
+DicomViewer.tsx:268 [DicomViewer] 当前渲染引擎信息: {id: 'medicalViewerEngine', renderingMode: 'contextPool'}
+DicomViewer.tsx:274 [DicomViewer] 开始调用 setStack，图像数量: 1
+DicomViewer.tsx:275 [DicomViewer] viewport类型: StackViewport
+DicomViewer.tsx:280 [DicomViewer] ✅ 图像栈设置成功，当前图像ID: dicomfile:0
+DicomViewer.tsx:286 [DicomViewer] 设置 VOI（窗宽窗位）...
+DicomViewer.tsx:293 [DicomViewer] 从图像元数据获取窗宽窗位: {windowCenter: 40, windowWidth: 350}
+DicomViewer.tsx:309 [DicomViewer] ✅ 使用DICOM元数据的VOI: {lower: -135, upper: 215}
+DicomViewer.tsx:324 [DicomViewer] ✅ VOI 设置完成
+DicomViewer.tsx:327 [DicomViewer] 开始渲染图像...
+DicomViewer.tsx:333 [DicomViewer] 渲染成功
+DicomViewer.tsx:280 [DicomViewer] ✅ 图像栈设置成功，当前图像ID: dicomfile:0
+DicomViewer.tsx:286 [DicomViewer] 设置 VOI（窗宽窗位）...
+DicomViewer.tsx:293 [DicomViewer] 从图像元数据获取窗宽窗位: {windowCenter: 40, windowWidth: 350}
+DicomViewer.tsx:309 [DicomViewer] ✅ 使用DICOM元数据的VOI: {lower: -135, upper: 215}
+DicomViewer.tsx:324 [DicomViewer] ✅ VOI 设置完成
+DicomViewer.tsx:327 [DicomViewer] 开始渲染图像...
+DicomViewer.tsx:333 [DicomViewer] 渲染成功
+DicomViewer.tsx:433 [DicomViewer] 已设置尺寸监听器
+DicomViewer.tsx:394 [DicomViewer] 容器尺寸变化: {width: 145.75, height: 500, pendingInit: false}
+DicomViewer.tsx:424 [DicomViewer] 视口已调整并重新渲染
+DicomViewer.tsx:394 [DicomViewer] 容器尺寸变化: {width: 743, height: 500, pendingInit: false}
+DicomViewer.tsx:424 [DicomViewer] 视口已调整并重新渲染
+MainLayout.tsx:112 [MainLayout] 开始读取文件: /home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100000.dcm
+MainLayout.tsx:115 [MainLayout] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+FileSelector.tsx:53 [FileSelector] 文件已选择: {id: 'b3d87cff-0aa6-4ed7-a4fa-627b9ba9b66c', name: 'image-000100000.dcm', path: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100000.dcm', size: 0, type: 'application/dicom'}
+DicomViewer.tsx:453 [DicomViewer] 清理渲染引擎... (挂载次数: 1, 是否完全卸载: true)
+DicomViewer.tsx:481 [DicomViewer] 删除 viewport: Viewport
+DicomViewer.tsx:486 [DicomViewer] 销毁渲染引擎: medicalViewerEngine
+DicomViewer.tsx:488 [DicomViewer] 渲染引擎已清理
+DicomViewer.tsx:146 [DicomViewer] 开始初始化渲染引擎... {imageCount: 1, fileName: 'image-000100011.dcm', sampleId: 'dicomfile:0'}
+DicomViewer.tsx:160 [DicomViewer] 容器尺寸: {width: 743, height: 500}
+DicomViewer.tsx:172 [DicomViewer] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+DicomViewer.tsx:174 [DicomViewer] Cornerstone3D初始化完成
+DicomViewer.tsx:185 [DicomViewer] WebGL渲染模式信息: {renderer: 'WebKit WebGL', vendor: 'WebKit', version: 'WebGL 1.0 (OpenGL ES 2.0 Chromium)'}
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+WARNING: Too many active WebGL contexts. Oldest context will be lost.
+MainLayout.tsx:129 [MainLayout] 文件读取成功: {fileName: 'image-000100000.dcm', fileSize: 527684}
+dicomFileManager.ts:54 [DicomFileManager] 文件已注册: {filePath: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100000.dcm', fileName: 'image-000100000.dcm', fileIndex: 1, imageId: 'dicomfile:1'}
+MainLayout.tsx:137 [MainLayout] ✅ 文件已注册到wadouri: dicomfile:1
+DicomViewer.tsx:453 [DicomViewer] 清理渲染引擎... (挂载次数: 1, 是否完全卸载: true)
+DicomViewer.tsx:481 [DicomViewer] 删除 viewport: Viewport
+DicomViewer.tsx:486 [DicomViewer] 销毁渲染引擎: medicalViewerEngine
+DicomViewer.tsx:488 [DicomViewer] 渲染引擎已清理
+DicomViewer.tsx:146 [DicomViewer] 开始初始化渲染引擎... {imageCount: 1, fileName: 'image-000100000.dcm', sampleId: 'dicomfile:1'}
+DicomViewer.tsx:160 [DicomViewer] 容器尺寸: {width: 743, height: 500}
+DicomViewer.tsx:172 [DicomViewer] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+DicomViewer.tsx:174 [DicomViewer] Cornerstone3D初始化完成
+DicomViewer.tsx:185 [DicomViewer] WebGL渲染模式信息: {renderer: 'WebKit WebGL', vendor: 'WebKit', version: 'WebGL 1.0 (OpenGL ES 2.0 Chromium)'}
+DicomViewer.tsx:437 [DicomViewer] Cornerstone3D渲染失败: this.destroy() has been manually called to free up memory, can not longer use this instance. Instead make a new one. Error: this.destroy() has been manually called to free up memory, can not longer use this instance. Instead make a new one.
+    at ContextPoolRenderingEngine._throwIfDestroyed (chunk-743AEGZR.js?v=6f534062:85956:13)
+    at ContextPoolRenderingEngine.getStackViewport (chunk-743AEGZR.js?v=6f534062:85745:10)
+    at RenderingEngine.getStackViewport (chunk-743AEGZR.js?v=6f534062:86707:33)
+    at initializeViewer (DicomViewer.tsx:217:42)
+initializeViewer @ DicomViewer.tsx:437
+await in initializeViewer
+(anonymous) @ DicomViewer.tsx:446
+commitHookEffectListMount @ chunk-PJEEZAML.js?v=6f534062:16915
+commitPassiveMountOnFiber @ chunk-PJEEZAML.js?v=6f534062:18156
+commitPassiveMountEffects_complete @ chunk-PJEEZAML.js?v=6f534062:18129
+commitPassiveMountEffects_begin @ chunk-PJEEZAML.js?v=6f534062:18119
+commitPassiveMountEffects @ chunk-PJEEZAML.js?v=6f534062:18109
+flushPassiveEffectsImpl @ chunk-PJEEZAML.js?v=6f534062:19490
+flushPassiveEffects @ chunk-PJEEZAML.js?v=6f534062:19447
+(anonymous) @ chunk-PJEEZAML.js?v=6f534062:19328
+workLoop @ chunk-PJEEZAML.js?v=6f534062:197
+flushWork @ chunk-PJEEZAML.js?v=6f534062:176
+performWorkUntilDeadline @ chunk-PJEEZAML.js?v=6f534062:384
+DicomViewer.tsx:226 [DicomViewer] 容器尺寸: {width: 743, height: 500}
+DicomViewer.tsx:236 [DicomViewer] 验证图像ID格式... {imageIds: Array(1)}
+DicomViewer.tsx:245 [DicomViewer] ImageId "dicomfile:1" cache状态: {inCache: false, rows: undefined, columns: undefined}
+DicomViewer.tsx:258 [DicomViewer] 检测到 dicomfile: 协议，执行诊断...
+DicomViewer.tsx:26 === dicomfile 协议诊断 ===
+DicomViewer.tsx:29 1. 图像ID: dicomfile:1
+DicomViewer.tsx:35 2. 解析结果: {scheme: 'dicomfile', url: '1'}
+DicomViewer.tsx:40 3. 文件索引: 1
+DicomViewer.tsx:46 4. 文件管理器状态: {hasFileManager: true, fileExists: true, fileType: 'Blob', fileSize: 527684}
+DicomViewer.tsx:55 5. 测试 FileReader...
+DicomViewer.tsx:453 [DicomViewer] 清理渲染引擎... (挂载次数: 1, 是否完全卸载: true)
+DicomViewer.tsx:481 [DicomViewer] 删除 viewport: Viewport
+DicomViewer.tsx:486 [DicomViewer] 销毁渲染引擎: medicalViewerEngine
+DicomViewer.tsx:488 [DicomViewer] 渲染引擎已清理
+DicomViewer.tsx:59 ✅ FileReader 成功，文件大小: 527684
+DicomViewer.tsx:267 [DicomViewer] 设置图像栈...
+DicomViewer.tsx:268 [DicomViewer] 当前渲染引擎信息: {id: undefined, renderingMode: 'contextPool'}
+DicomViewer.tsx:274 [DicomViewer] 开始调用 setStack，图像数量: 1
+DicomViewer.tsx:275 [DicomViewer] viewport类型: StackViewport
+DicomViewer.tsx:280 [DicomViewer] ✅ 图像栈设置成功，当前图像ID: dicomfile:1
+DicomViewer.tsx:286 [DicomViewer] 设置 VOI（窗宽窗位）...
+DicomViewer.tsx:293 [DicomViewer] 从图像元数据获取窗宽窗位: {windowCenter: 40, windowWidth: 350}
+DicomViewer.tsx:309 [DicomViewer] ✅ 使用DICOM元数据的VOI: {lower: -135, upper: 215}
+DicomViewer.tsx:324 [DicomViewer] ✅ VOI 设置完成
+DicomViewer.tsx:327 [DicomViewer] 开始渲染图像...
+DicomViewer.tsx:344 [DicomViewer] 渲染失败，尝试备用方案... TypeError: Cannot read properties of undefined (reading 'renderViewport')
+    at StackViewport.render (chunk-743AEGZR.js?v=6f534062:75850:21)
+    at DicomViewer.tsx:332:29
+    at new Promise (<anonymous>)
+    at initializeViewer (DicomViewer.tsx:331:13)
+initializeViewer @ DicomViewer.tsx:344
+await in initializeViewer
+(anonymous) @ DicomViewer.tsx:446
+commitHookEffectListMount @ chunk-PJEEZAML.js?v=6f534062:16915
+commitPassiveMountOnFiber @ chunk-PJEEZAML.js?v=6f534062:18156
+commitPassiveMountEffects_complete @ chunk-PJEEZAML.js?v=6f534062:18129
+commitPassiveMountEffects_begin @ chunk-PJEEZAML.js?v=6f534062:18119
+commitPassiveMountEffects @ chunk-PJEEZAML.js?v=6f534062:18109
+flushPassiveEffectsImpl @ chunk-PJEEZAML.js?v=6f534062:19490
+flushPassiveEffects @ chunk-PJEEZAML.js?v=6f534062:19447
+(anonymous) @ chunk-PJEEZAML.js?v=6f534062:19328
+workLoop @ chunk-PJEEZAML.js?v=6f534062:197
+flushWork @ chunk-PJEEZAML.js?v=6f534062:176
+performWorkUntilDeadline @ chunk-PJEEZAML.js?v=6f534062:384
+DicomViewer.tsx:348 [DicomViewer] 尝试简化渲染模式...
+DicomViewer.tsx:437 [DicomViewer] Cornerstone3D渲染失败: Cannot read properties of undefined (reading 'renderViewport') TypeError: Cannot read properties of undefined (reading 'renderViewport')
+    at StackViewport.render (chunk-743AEGZR.js?v=6f534062:75850:21)
+    at DicomViewer.tsx:332:29
+    at new Promise (<anonymous>)
+    at initializeViewer (DicomViewer.tsx:331:13)
+initializeViewer @ DicomViewer.tsx:437
+await in initializeViewer
+(anonymous) @ DicomViewer.tsx:446
+commitHookEffectListMount @ chunk-PJEEZAML.js?v=6f534062:16915
+commitPassiveMountOnFiber @ chunk-PJEEZAML.js?v=6f534062:18156
+commitPassiveMountEffects_complete @ chunk-PJEEZAML.js?v=6f534062:18129
+commitPassiveMountEffects_begin @ chunk-PJEEZAML.js?v=6f534062:18119
+commitPassiveMountEffects @ chunk-PJEEZAML.js?v=6f534062:18109
+flushPassiveEffectsImpl @ chunk-PJEEZAML.js?v=6f534062:19490
+flushPassiveEffects @ chunk-PJEEZAML.js?v=6f534062:19447
+(anonymous) @ chunk-PJEEZAML.js?v=6f534062:19328
+workLoop @ chunk-PJEEZAML.js?v=6f534062:197
+flushWork @ chunk-PJEEZAML.js?v=6f534062:176
+performWorkUntilDeadline @ chunk-PJEEZAML.js?v=6f534062:384
+MainLayout.tsx:112 [MainLayout] 开始读取文件: /home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100005.dcm
+MainLayout.tsx:115 [MainLayout] 确保Cornerstone3D已初始化...
+cornerstoneInit.ts:158 [Cornerstone3D] ✅ 已初始化，直接使用
+FileSelector.tsx:53 [FileSelector] 文件已选择: {id: 'ed927196-ca7f-4e7d-a5bf-9ecfb09d717d', name: 'image-000100005.dcm', path: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100005.dcm', size: 0, type: 'application/dicom'}
+MainLayout.tsx:129 [MainLayout] 文件读取成功: {fileName: 'image-000100005.dcm', fileSize: 527684}
+dicomFileManager.ts:54 [DicomFileManager] 文件已注册: {filePath: '/home/oceaneye/gitee/medical_data_marker/ExampleDatas/CT/1.123.1321.31435/image-000100005.dcm', fileName: 'image-000100005.dcm', fileIndex: 2, imageId: 'dicomfile:2'}
+MainLayout.tsx:137 [MainLayout] ✅ 文件已注册到wadouri: dicomfile:2

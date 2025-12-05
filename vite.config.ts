@@ -1,20 +1,33 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { viteCommonjs } from '@originjs/vite-plugin-commonjs';
 import { resolve } from 'path';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      viteCommonjs(), // 处理 dicom-parser 的 CommonJS 格式
+    ],
+
     root: './src/renderer',
     base: './',
+
+    // Cornerstone3D 依赖优化配置
     optimizeDeps: {
-      exclude: [
-        // 排除Cornerstone3D的worker文件，避免找不到的问题
-        'decodeImageFrameWorker.js',
-      ]
+      // 排除 Cornerstone 图像加载器（避免预构建问题）
+      exclude: ['@cornerstonejs/dicom-image-loader'],
+      // 包含 dicom-parser（强制预构建转换）
+      include: ['dicom-parser'],
     },
+
+    // Web Worker 配置
+    worker: {
+      format: 'es', // Worker 使用 ES 模块格式
+    },
+
     build: {
       outDir: '../../dist',
       emptyOutDir: true,
@@ -25,16 +38,19 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             vendor: ['react', 'react-dom'],
-            zustand: ['zustand']
+            zustand: ['zustand'],
+            cornerstone: ['@cornerstonejs/core', '@cornerstonejs/tools'],
           }
         }
       }
     },
+
     server: {
       port: 5173,
       strictPort: true,
       host: true
     },
+
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src/renderer'),
@@ -43,6 +59,7 @@ export default defineConfig(({ mode }) => {
         '@types': resolve(__dirname, 'src/types')
       }
     },
+
     define: {
       __VERSION__: JSON.stringify(process.env.npm_package_version || '1.0.0')
     }

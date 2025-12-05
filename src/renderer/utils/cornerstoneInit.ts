@@ -3,21 +3,69 @@
  * 适用于 Cornerstone3D v4.12.5
  */
 
-import { init as csRenderInit, getWebWorkerManager, setUseCPURendering, setPreferSizeOverAccuracy, cache, metaData, volumeLoader, cornerstoneStreamingImageVolumeLoader, cornerstoneStreamingDynamicImageVolumeLoader, utilities as csUtils } from '@cornerstonejs/core';
+import
+{
+  init as csRenderInit,
+  getWebWorkerManager,
+  setPreferSizeOverAccuracy,
+  cache,
+  metaData,
+  volumeLoader,
+  cornerstoneStreamingImageVolumeLoader,
+  cornerstoneStreamingDynamicImageVolumeLoader,
+  utilities as csUtils
+} from '@cornerstonejs/core';
 import { init as csToolsInit } from '@cornerstonejs/tools';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
 import dicomParser from 'dicom-parser';
 import ptScalingMetaDataProvider from './ptScalingMetaDataProvider';
+import * as cornerstone from '@cornerstonejs/core';
 
 let initialized = false;
 
 /**
  * peerImport函数 - 用于动态加载peer模块
+ *
+ * 重要说明：
+ * - 主线程的 peerImport 只需要配置 UI 相关模块（如 dicom-microscopy-viewer）
+ * - Worker 内部的 WASM 模块（@icr/polyseg-wasm, itk-wasm 等）已有独立实现
+ * - VTK.js 是硬依赖，静态导入，无需通过 peerImport 加载
+ *
  * 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
+ * 参考源码: packages/core/src/init.ts:273-275
  */
 async function peerImport(moduleId: string): Promise<any> {
-  console.log(`[Cornerstone3D] peerImport: ${moduleId}`);
-  // 简单实现，返回null表示不支持
+  console.log(`[Cornerstone3D peerImport] 请求加载模块: ${moduleId}`);
+
+  // 使用真正的运行时动态导入，避免 Vite 预构建时尝试解析未安装的模块
+  // 通过 Function 构造函数创建动态导入，绕过静态分析
+  const dynamicImport = async (modulePath: string): Promise<any> => {
+    try {
+      // 使用 new Function 避免 Vite 静态分析
+      // eslint-disable-next-line no-new-func
+      const importFn = new Function('modulePath', 'return import(modulePath)');
+      return await importFn(modulePath);
+    } catch (error) {
+      console.warn(`[Cornerstone3D peerImport] 模块 "${modulePath}" 加载失败或未安装`);
+      return null;
+    }
+  };
+
+  // 支持的可选模块列表
+  const supportedModules: string[] = [
+    'dicom-microscopy-viewer', // WSI 全切片成像查看器
+  ];
+
+  if (supportedModules.includes(moduleId)) {
+    const module = await dynamicImport(moduleId);
+    if (module) {
+      console.log(`[Cornerstone3D peerImport] ${moduleId} 加载成功`);
+    }
+    return module;
+  }
+
+  // 未知模块返回 null（符合官方默认行为）
+  console.warn(`[Cornerstone3D peerImport] 未配置的模块: ${moduleId}`);
   return null;
 }
 
@@ -43,21 +91,21 @@ async function initializeCornerstone(): Promise<void> {
     initVolumeLoader();
     console.log('[Cornerstone3D] 音量加载器初始化完成');
 
-    // 4. 初始化核心渲染引擎 (强制CPU渲染)
-    // VMware环境下强制使用CPU渲染，避免WebGL上下文问题
-    console.log('[Cornerstone3D] 使用CPU渲染模式（VMware环境优化）');
+    // 4. 初始化核心渲染引擎
+    // Actuall CPU Rendering is not a Problem.
+    // Using WebGL2 or Using WebGL1 with fallback to CPU Rendering is fine.
+    console.log('[Cornerstone3D] ）');
     await csRenderInit({
       peerImport,
       debug: {
-        statsOverlay: false,
+        statsOverlay: true,
       },
       rendering: {
-        useCPURendering: true,  // 强制使用CPU渲染
         preferSizeOverAccuracy: false,
         renderingEngineMode: 'contextPool'
       }
     });
-    console.log('[Cornerstone3D] 核心渲染引擎初始化完成（CPU渲染）');
+    console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
 
     // 5. 初始化工具组件
     // 对于平面DICOM查看，polySeg不是必需的，使用默认配置即可
@@ -109,15 +157,6 @@ export async function ensureInitialization(): Promise<void> {
   } else {
     console.log('[Cornerstone3D] ✅ 已初始化，直接使用');
   }
-}
-
-/**
- * 切换CPU渲染模式
- * @param enabled 是否启用CPU渲染
- */
-export function enableCPURendering(enabled: boolean): void {
-  setUseCPURendering(enabled);
-  console.log(`[Cornerstone3D] CPU渲染模式: ${enabled ? '已启用' : '已禁用'}`);
 }
 
 /**
