@@ -120,9 +120,14 @@ function MainLayout() {
   };
 
   // 处理图像索引变化
-  const handleImageIndexChange = (index: number) => {
+  const handleImageIndexChange = React.useCallback((index: number) => {
     setCurrentImageIndex(index);
-  };
+  }, []);
+
+  // 处理DICOM查看器错误
+  const handleViewerError = React.useCallback((error: Error) => {
+    setCornerstoneError(error.message);
+  }, []);
 
   /**
    * 处理本地文件选择

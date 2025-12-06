@@ -41,6 +41,16 @@ function DicomViewer({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // 稳定的错误处理函数
+  const handleError = React.useCallback((error: Error) => {
+    const errorMessage = error instanceof Error ? error.message : '未知错误';
+    console.error('[DicomViewer] 渲染错误:', errorMessage, error);
+    setRenderError(`DICOM图像渲染失败: ${errorMessage}`);
+    if (onError) {
+      onError(error);
+    }
+  }, [onError]);
+
   // 确定要使用的图像ID列表
   const displayImageIds = React.useMemo(() => {
     if (imageId) {
@@ -56,7 +66,7 @@ function DicomViewer({
    * 切换到指定索引的图像
    * 使用 setImageIdIndex 实现帧级切换，避免重建渲染引擎
    */
-  const switchToImage = async (imageIndex: number) => {
+  const switchToImage = React.useCallback(async (imageIndex: number) => {
     console.time('[DicomViewer] 帧切换');
 
     // 获取viewport实例
@@ -85,12 +95,10 @@ function DicomViewer({
       console.timeEnd('[DicomViewer] 帧切换');
       console.error('[DicomViewer] 帧切换失败:', error);
 
-      // 调用错误回调
-      if (onError) {
-        onError(error instanceof Error ? error : new Error('帧切换失败'));
-      }
+      // 使用稳定的错误处理
+      handleError(error instanceof Error ? error : new Error('帧切换失败'));
     }
-  };
+  }, [handleError, imageIds?.length]);
 
   useEffect(() => {
     const initializeViewer = async () => {
@@ -190,7 +198,10 @@ function DicomViewer({
           try {
             const cached = cache.getImage(imageId);
             if (!cached) {
-              console.log(`[DicomViewer] 预加载图像 ${i + 1}/${displayImageIds.length}:`, imageId);
+              // 每10张图像打印一次进度，减少日志频率
+              if (i % 10 === 0 || i === displayImageIds.length - 1) {
+                console.log(`[DicomViewer] 预加载图像进度: ${i + 1}/${displayImageIds.length} (${Math.round((i + 1) / displayImageIds.length * 100)}%)`);
+              }
               await cornerstoneDICOMImageLoader.wadouri.loadImage(imageId);
             }
           } catch (preloadError) {
@@ -200,13 +211,8 @@ function DicomViewer({
 
         console.log('[DicomViewer] 缓存预加载完成');
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : '未知错误';
-        console.error('[DicomViewer] Cornerstone3D渲染失败:', errorMessage, error);
-        setRenderError(`DICOM图像渲染失败: ${errorMessage}\n\n可能的原因:\n• 文件不是有效的DICOM P10格式\n• 文件损坏或不完整\n• 文件路径无法访问\n• 缺少DICM标识符（前132字节）`);
+        handleError(error instanceof Error ? error : new Error('渲染失败'));
         setLoading(false);
-        if (onError && error instanceof Error) {
-          onError(error);
-        }
       }
     };
 
@@ -235,19 +241,21 @@ function DicomViewer({
       // 重置初始化标记
       initializedRef.current = false;
     };
-  }, [displayImageIds, viewportType, onError]);
+  }, [displayImageIds, viewportType]);
 
   /**
    * 监听 currentIndex 变化，触发帧切换
    * 只有当 currentIndex 明确变化且 viewport 已初始化时才执行切换
    */
   useEffect(() => {
-    // 条件检查：viewport已初始化且currentIndex是有效数字
-    if (viewportRef.current && typeof currentIndex === 'number') {
+    // 条件检查：viewport已初始化、currentIndex是有效数字且渲染引擎已初始化
+    if (viewportRef.current &&
+        typeof currentIndex === 'number' &&
+        initializedRef.current) {
       console.log('[DicomViewer] 监听索引变化，准备切换到:', currentIndex);
       switchToImage(currentIndex);
     }
-  }, [currentIndex]);  // 仅依赖 currentIndex
+  }, [currentIndex, initializedRef.current, switchToImage]);
 
   return (
     <div className="relative">
