@@ -35,7 +35,13 @@ function MainLayout() {
 
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
-    if (!selectedSequence || !selectedSequence.images.length) {
+    console.log('[DEBUG] imageIds 重新计算', {
+      sequenceId: selectedSequence?.seriesUID,
+      imageCount: selectedSequence?.images?.length,
+      timestamp: new Date().toLocaleTimeString()
+    });
+
+    if (!selectedSequence?.images?.length) {
       return [];
     }
 
@@ -50,7 +56,8 @@ function MainLayout() {
       console.warn('图像缺少imageId:', image.filePath);
       return `unknown:${image.filePath}`;
     });
-  }, [selectedSequence]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSequence?.images]);
 
   /**
    * 处理工作目录选择
