@@ -19,6 +19,8 @@ interface DicomViewerProps {
   imageIds?: string[];
   imageId?: string;
   fileName?: string;
+  currentIndex?: number;        // 当前帧索引
+  onIndexChange?: (index: number) => void;  // 索引变化回调
   viewportType?: Enums.ViewportType;
   onError?: (error: Error) => void;
 }
@@ -27,11 +29,14 @@ function DicomViewer({
   imageIds,
   imageId,
   fileName,
+  currentIndex = 0,
+  onIndexChange,
   viewportType = Enums.ViewportType.STACK,
   onError
 }: DicomViewerProps) {
   const elementRef = useRef<HTMLDivElement>(null);
   const renderingEngineRef = useRef<RenderingEngine | null>(null);
+  const viewportRef = useRef<any>(null);  // 用于存储viewport实例
   const initializedRef = useRef(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +51,46 @@ function DicomViewer({
     }
     return [];
   }, [imageId, imageIds]);
+
+  /**
+   * 切换到指定索引的图像
+   * 使用 setImageIdIndex 实现帧级切换，避免重建渲染引擎
+   */
+  const switchToImage = async (imageIndex: number) => {
+    console.time('[DicomViewer] 帧切换');
+
+    // 获取viewport实例
+    const viewport = viewportRef.current?.getViewport?.('CT_VOLUME');
+
+    // 检查viewport是否已初始化
+    if (!viewport) {
+      console.warn('[DicomViewer] viewport未初始化，跳过帧切换');
+      console.timeEnd('[DicomViewer] 帧切换');
+      return;
+    }
+
+    // 检查API是否可用
+    if (typeof viewport.setImageIdIndex !== 'function') {
+      console.warn('[DicomViewer] setImageIdIndex API不可用，使用兜底方案');
+      console.timeEnd('[DicomViewer] 帧切换');
+      return;
+    }
+
+    try {
+      // 执行帧切换（内部有索引检查：相同索引直接返回）
+      await viewport.setImageIdIndex(imageIndex);
+      console.timeEnd('[DicomViewer] 帧切换');
+      console.log(`✅ 帧切换完成: ${imageIndex} (当前图像数: ${imageIds?.length || 0})`);
+    } catch (error) {
+      console.timeEnd('[DicomViewer] 帧切换');
+      console.error('[DicomViewer] 帧切换失败:', error);
+
+      // 调用错误回调
+      if (onError) {
+        onError(error instanceof Error ? error : new Error('帧切换失败'));
+      }
+    }
+  };
 
   useEffect(() => {
     const initializeViewer = async () => {
@@ -123,6 +168,7 @@ function DicomViewer({
         // 获取视窗实例
         const viewport = renderingEngineRef.current.getViewport(viewportId);
         assertIsDefined(viewport, 'Viewport must be defined');
+        viewportRef.current = viewport;  // 保存引用
 
         // 类型断言：StackViewport 有 setStack 方法而 Viewport 没有
         const stackViewport = viewport as any;
@@ -190,6 +236,18 @@ function DicomViewer({
       initializedRef.current = false;
     };
   }, [displayImageIds, viewportType, onError]);
+
+  /**
+   * 监听 currentIndex 变化，触发帧切换
+   * 只有当 currentIndex 明确变化且 viewport 已初始化时才执行切换
+   */
+  useEffect(() => {
+    // 条件检查：viewport已初始化且currentIndex是有效数字
+    if (viewportRef.current && typeof currentIndex === 'number') {
+      console.log('[DicomViewer] 监听索引变化，准备切换到:', currentIndex);
+      switchToImage(currentIndex);
+    }
+  }, [currentIndex]);  // 仅依赖 currentIndex
 
   return (
     <div className="relative">

@@ -28,6 +28,7 @@ function MainLayout() {
   const {
     sequences,
     selectedSequence,
+    currentImageIndex,
     setSelectedSequence,
     setCurrentImageIndex,
     setError
@@ -337,6 +338,11 @@ function MainLayout() {
             ) : imageIds.length > 0 ? (
               <DicomViewer
                 imageIds={imageIds}
+                currentIndex={currentImageIndex}
+                onIndexChange={(index) => {
+                  console.log('[MainLayout] 图像索引变化:', currentImageIndex, '→', index);
+                  setCurrentImageIndex(index);
+                }}
                 viewportType={Enums.ViewportType.STACK}
                 onError={(error) => {
                   setCornerstoneError(error.message);
