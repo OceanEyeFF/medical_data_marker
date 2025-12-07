@@ -410,8 +410,8 @@ function MainLayout() {
             )}
           </div>
 
-          {/* 底部图像导航器 */}
-          {sequences.length > 0 && activeTab === 'directory' && (
+          {/* ✨ 阶段4: 布局优化 - 简化图像导航器显示逻辑 */}
+          {sequences.length > 0 && (
             <ImageNavigator
               sequences={sequences}
               selectedSequence={selectedSequence}
