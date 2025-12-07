@@ -25,18 +25,6 @@ function ImageNavigator({
     onSequenceChange(sequence);
   };
 
-  const handlePrevious = () => {
-    if (currentImageIndex > 0) {
-      onImageIndexChange(currentImageIndex - 1);
-    }
-  };
-
-  const handleNext = () => {
-    if (selectedSequence && currentImageIndex < selectedSequence.images.length - 1) {
-      onImageIndexChange(currentImageIndex + 1);
-    }
-  };
-
   const handleImageSelect = (index: number) => {
     onImageIndexChange(index);
   };
@@ -75,8 +63,9 @@ function ImageNavigator({
       <div className="navigator-content flex-1 overflow-y-auto p-4">
         {selectedSequence ? (
           <>
-            {/* 图像信息 */}
-            <div className="image-info mb-4">
+            {/* 序列信息 */}
+            <div className="sequence-info mb-4">
+              <h3 className="text-lg font-semibold mb-2">序列信息</h3>
               <div className="text-sm text-gray-600">
                 <div>模态: {selectedSequence.modality}</div>
                 <div>序列描述: {selectedSequence.seriesDescription}</div>
@@ -84,39 +73,6 @@ function ImageNavigator({
                   图像数量: {selectedSequence.images.length}
                 </div>
               </div>
-            </div>
-
-            {/* 导航控制 */}
-            <div className="navigation-controls flex items-center gap-2 mb-4">
-              <button
-                onClick={handlePrevious}
-                disabled={currentImageIndex <= 0}
-                className={`px-4 py-2 rounded-lg font-medium ${
-                  currentImageIndex <= 0
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-blue-500 text-white hover:bg-blue-600'
-                }`}
-              >
-                ◀ 上一张
-              </button>
-
-              <div className="flex-1 text-center">
-                <span className="font-medium">
-                  {currentImageIndex + 1} / {selectedSequence.images.length}
-                </span>
-              </div>
-
-              <button
-                onClick={handleNext}
-                disabled={currentImageIndex >= selectedSequence.images.length - 1}
-                className={`px-4 py-2 rounded-lg font-medium ${
-                  currentImageIndex >= selectedSequence.images.length - 1
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-blue-500 text-white hover:bg-blue-600'
-                }`}
-              >
-                下一张 ▶
-              </button>
             </div>
 
             {/* 图像缩略图列表 */}

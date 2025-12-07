@@ -69,8 +69,8 @@ function DicomViewer({
   const switchToImage = React.useCallback(async (imageIndex: number) => {
     console.time('[DicomViewer] 帧切换');
 
-    // 获取viewport实例
-    const viewport = viewportRef.current?.getViewport?.('CT_VOLUME');
+    // 直接使用viewportRef.current（已经是StackViewport实例）
+    const viewport = viewportRef.current;
 
     // 检查viewport是否已初始化
     if (!viewport) {
@@ -257,12 +257,77 @@ function DicomViewer({
     }
   }, [currentIndex, initializedRef.current, switchToImage]);
 
+  /**
+   * 监听键盘快捷键
+   * 左箭头：上一张
+   * 右箭头：下一张
+   */
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // 如果用户在输入框中，不处理快捷键
+      if (event.target instanceof HTMLInputElement ||
+          event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      // 左箭头键
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault(); // 防止页面滚动
+        if (onIndexChange && currentIndex > 0) {
+          console.log('[DicomViewer] 键盘快捷键：上一张');
+          onIndexChange(currentIndex - 1);
+        }
+      }
+
+      // 右箭头键
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        if (onIndexChange && imageIds && currentIndex < imageIds.length - 1) {
+          console.log('[DicomViewer] 键盘快捷键：下一张');
+          onIndexChange(currentIndex + 1);
+        }
+      }
+    };
+
+    // 添加事件监听器
+    window.addEventListener('keydown', handleKeyDown);
+
+    // 清理函数：移除事件监听器
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [currentIndex, imageIds, onIndexChange]); // 依赖数组
+
   return (
     <div className="relative">
       {/* 图像信息面板 */}
       {fileName && (
-        <div className="absolute top-4 left-4 bg-black bg-opacity-50 text-white p-3 rounded-lg text-sm z-10">
-          <div>文件: {fileName}</div>
+        <div className="absolute top-4 left-4
+                        bg-black bg-opacity-60 text-white
+                        px-4 py-3 rounded-lg text-sm
+                        backdrop-blur-sm
+                        shadow-lg
+                        z-10
+                        max-w-xs image-info-panel">
+          <div className="flex items-center gap-2">
+            <svg
+              className="w-4 h-4 opacity-70"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <span className="font-medium truncate">{fileName}</span>
+          </div>
+          <div className="mt-1 text-xs opacity-70">
+            {currentIndex + 1} / {imageIds?.length || 0}
+          </div>
         </div>
       )}
 
@@ -305,6 +370,78 @@ function DicomViewer({
           </div>
         )}
       </div>
+
+      {/* 左侧悬浮导航按钮 */}
+      {imageIds && imageIds.length > 1 && (
+        <button
+          className="absolute left-4 top-1/2 transform -translate-y-1/2
+                     bg-black bg-opacity-50 text-white p-3 rounded-full
+                     hover:bg-opacity-75 transition-all duration-200 ease-in-out
+                     disabled:opacity-30 disabled:cursor-not-allowed
+                     focus:outline-none focus:ring-2 focus:ring-blue-400
+                     shadow-lg hover:shadow-xl
+                     z-10 nav-button"
+          onClick={() => {
+            console.log('[DicomViewer] 点击上一张按钮');
+            onIndexChange && onIndexChange(currentIndex - 1);
+          }}
+          disabled={currentIndex <= 0}
+          title="上一张 (←)"
+          aria-label="上一张图像"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M15 18L9 12L15 6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
+
+      {/* 右侧悬浮导航按钮 */}
+      {imageIds && imageIds.length > 1 && (
+        <button
+          className="absolute right-4 top-1/2 transform -translate-y-1/2
+                     bg-black bg-opacity-50 text-white p-3 rounded-full
+                     hover:bg-opacity-75 transition-all duration-200 ease-in-out
+                     disabled:opacity-30 disabled:cursor-not-allowed
+                     focus:outline-none focus:ring-2 focus:ring-blue-400
+                     shadow-lg hover:shadow-xl
+                     z-10 nav-button"
+          onClick={() => {
+            console.log('[DicomViewer] 点击下一张按钮');
+            onIndexChange && onIndexChange(currentIndex + 1);
+          }}
+          disabled={currentIndex >= imageIds.length - 1}
+          title="下一张 (→)"
+          aria-label="下一张图像"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M9 6L15 12L9 18"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
 
       {/* 工具栏 */}
       {displayImageIds.length > 0 && !renderError && (
