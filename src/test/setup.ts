@@ -36,6 +36,22 @@ beforeAll(() => {
       filePath: '/test/file.dcm',
       fileName: 'file.dcm'
     }),
+    wadoReadFile: vi.fn().mockResolvedValue(new ArrayBuffer(1024)),
+    createAnnotation: vi.fn().mockResolvedValue({}),
+    updateAnnotation: vi.fn().mockResolvedValue({}),
+    deleteAnnotation: vi.fn().mockResolvedValue(undefined),
+    getAllAnnotations: vi.fn().mockResolvedValue([]),
+    getAnnotationsByImage: vi.fn().mockResolvedValue([]),
+    deleteAnnotations: vi.fn().mockResolvedValue(undefined),
+    createConfig: vi.fn().mockResolvedValue({}),
+    updateConfig: vi.fn().mockResolvedValue({}),
+    deleteConfig: vi.fn().mockResolvedValue(undefined),
+    getAllConfigs: vi.fn().mockResolvedValue([]),
+    setDefaultConfig: vi.fn().mockResolvedValue(undefined),
+    resetConfigsToDefaults: vi.fn().mockResolvedValue(undefined),
+    exportAnnotations: vi.fn().mockResolvedValue({}),
+    importAnnotations: vi.fn().mockResolvedValue({}),
+    getAnnotationStats: vi.fn().mockResolvedValue({}),
     generateId: vi.fn().mockReturnValue('test-id-123')
   };
 });

@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import { registerFileSystemHandlers } from './filesystemHandlers.js';
 import { registerDicomHandlers } from './dicomHandlers.js';
 import { registerDialogHandlers } from './dialogHandlers.js';
+import { registerAnnotationHandlers } from './annotationHandlers.js';
 
 /**
  * 注册IPC处理器
@@ -17,6 +18,9 @@ export function registerIPCHandlers(): void {
 
   // 注册对话框处理器
   registerDialogHandlers();
+
+  // 注册标注处理器
+  registerAnnotationHandlers();
 
   // Ping测试
   ipcMain.handle('ping', async () => {

@@ -1,0 +1,442 @@
+/**
+ * 医疗数据标记工具 - 文本标注类型定义
+ * 基于JSON Schema的动态表单标注系统
+ */
+
+export {}
+
+// =============================================================================
+// 核心标注接口
+// =============================================================================
+
+/**
+ * 文本标注基础接口
+ * 代表一个基于JSON Schema的文本标注
+ */
+export interface TextAnnotation {
+  /** 标注唯一标识符 */
+  id: string;
+
+  /** 关联的DICOM图像路径 */
+  imagePath: string;
+
+  /** 图像文件名 */
+  imageFileName: string;
+
+  /** 标注标题（简短描述） */
+  title: string;
+
+  /** 标注内容（JSON Schema生成的数据） */
+  content: Record<string, any>;
+
+  /** 使用的配置ID */
+  configId: string;
+
+  /** 标签分类 */
+  tags: string[];
+
+  /** 是否可见 */
+  visible: boolean;
+
+  /** 是否锁定（防误删） */
+  locked: boolean;
+
+  /** 创建时间 */
+  createdAt: Date;
+
+  /** 更新时间 */
+  updatedAt: Date;
+
+  /** 创建者 */
+  createdBy: string;
+
+  /** 标注状态 */
+  status: 'active' | 'archived' | 'deleted';
+}
+
+/**
+ * 标注配置接口
+ * 定义标注表单的JSON Schema结构
+ */
+export interface AnnotationConfig {
+  /** 配置唯一标识符 */
+  id: string;
+
+  /** 配置名称 */
+  name: string;
+
+  /** 配置描述 */
+  description: string;
+
+  /** JSON Schema定义 */
+  schema: Record<string, any>;
+
+  /** 配置版本 */
+  version: string;
+
+  /** 是否为默认配置 */
+  isDefault: boolean;
+
+  /** 是否启用 */
+  enabled: boolean;
+
+  /** 创建时间 */
+  createdAt: Date;
+
+  /** 更新时间 */
+  updatedAt: Date;
+
+  /** 创建者 */
+  createdBy: string;
+
+  /** 标签 */
+  tags: string[];
+}
+
+/**
+ * 标注预设接口
+ * 预定义的标注模板
+ */
+export interface AnnotationPreset {
+  /** 预设唯一标识符 */
+  id: string;
+
+  /** 预设名称 */
+  name: string;
+
+  /** 预设描述 */
+  description: string;
+
+  /** 关联的配置ID */
+  configId: string;
+
+  /** 预设数据（模板数据） */
+  templateData: Record<string, any>;
+
+  /** 是否为系统预设 */
+  isSystem: boolean;
+
+  /** 使用次数统计 */
+  usageCount: number;
+
+  /** 创建时间 */
+  createdAt: Date;
+
+  /** 最后使用时间 */
+  lastUsedAt?: Date;
+
+  /** 创建者 */
+  createdBy: string;
+}
+
+// =============================================================================
+// 数据传输对象（DTO）
+// =============================================================================
+
+/**
+ * 创建标注请求
+ */
+export interface CreateAnnotationRequest {
+  imagePath: string;
+  title: string;
+  content: Record<string, any>;
+  configId: string;
+  tags?: string[];
+}
+
+/**
+ * 更新标注请求
+ */
+export interface UpdateAnnotationRequest {
+  id: string;
+  title?: string;
+  content?: Record<string, any>;
+  tags?: string[];
+  visible?: boolean;
+  locked?: boolean;
+}
+
+/**
+ * 标注查询参数
+ */
+export interface AnnotationQueryParams {
+  imagePath?: string;
+  configId?: string;
+  tags?: string[];
+  status?: 'active' | 'archived' | 'deleted';
+  searchText?: string;
+  createdAfter?: Date;
+  createdBefore?: Date;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * 标注查询结果
+ */
+export interface AnnotationQueryResult {
+  annotations: TextAnnotation[];
+  total: number;
+  hasMore: boolean;
+}
+
+// =============================================================================
+// 配置管理接口
+// =============================================================================
+
+/**
+ * 创建配置请求
+ */
+export interface CreateConfigRequest {
+  name: string;
+  description: string;
+  schema: Record<string, any>;
+  isDefault?: boolean;
+  tags?: string[];
+}
+
+/**
+ * 更新配置请求
+ */
+export interface UpdateConfigRequest {
+  id: string;
+  name?: string;
+  description?: string;
+  schema?: Record<string, any>;
+  enabled?: boolean;
+  tags?: string[];
+}
+
+/**
+ * 配置查询参数
+ */
+export interface ConfigQueryParams {
+  enabled?: boolean;
+  isDefault?: boolean;
+  tags?: string[];
+  searchText?: string;
+  limit?: number;
+  offset?: number;
+}
+
+// =============================================================================
+// 预设管理接口
+// =============================================================================
+
+/**
+ * 创建预设请求
+ */
+export interface CreatePresetRequest {
+  name: string;
+  description: string;
+  configId: string;
+  templateData: Record<string, any>;
+}
+
+/**
+ * 更新预设请求
+ */
+export interface UpdatePresetRequest {
+  id: string;
+  name?: string;
+  description?: string;
+  templateData?: Record<string, any>;
+}
+
+/**
+ * 应用预设请求
+ */
+export interface ApplyPresetRequest {
+  presetId: string;
+  imagePath: string;
+  title: string;
+  overrides?: Record<string, any>;
+}
+
+// =============================================================================
+// 状态管理接口
+// =============================================================================
+
+/**
+ * 标注状态
+ */
+export interface AnnotationState {
+  annotations: TextAnnotation[];
+  selectedAnnotationId: string | null;
+  currentConfigId: string | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+/**
+ * 配置状态
+ */
+export interface ConfigState {
+  configs: AnnotationConfig[];
+  selectedConfigId: string | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+/**
+ * 预设状态
+ */
+export interface PresetState {
+  presets: AnnotationPreset[];
+  selectedPresetId: string | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+// =============================================================================
+// 事件和回调接口
+// =============================================================================
+
+/**
+ * 标注事件类型
+ */
+export type AnnotationEventType =
+  | 'created'
+  | 'updated'
+  | 'deleted'
+  | 'selected'
+  | 'visibility_changed'
+  | 'locked_changed';
+
+/**
+ * 标注事件数据
+ */
+export interface AnnotationEvent {
+  type: AnnotationEventType;
+  annotation: TextAnnotation;
+  timestamp: Date;
+}
+
+/**
+ * 表单验证错误
+ */
+export interface FormValidationError {
+  path: string;
+  property: string;
+  message: string;
+  keyword?: string;
+  params?: Record<string, any>;
+}
+
+/**
+ * JSON Editor配置选项
+ */
+export interface JsonEditorOptions {
+  /** 表单主题 */
+  theme?: 'html' | 'bootstrap3' | 'bootstrap4' | 'bootstrap5' | 'tailwind' | 'spectre' | 'barebones';
+
+  /** 图标库 */
+  iconlib?: 'jqueryui' | 'fontawesome3' | 'fontawesome4' | 'fontawesome5' | 'openiconic' | 'spectre' | 'bootstrap';
+
+  /** 显示错误时机 */
+  show_errors?: 'interaction' | 'change' | 'always' | 'never';
+
+  /** 禁用编辑JSON */
+  disable_edit_json?: boolean;
+
+  /** 禁用属性编辑 */
+  disable_properties?: boolean;
+
+  /** 禁用折叠 */
+  disable_collapse?: boolean;
+
+  /** 提示删除 */
+  prompt_before_delete?: boolean;
+
+  /** 使用默认值 */
+  use_default_values?: boolean;
+
+  /** 必填字段默认处理 */
+  required_by_default?: boolean;
+
+  /** 紧凑模式 */
+  compact?: boolean;
+
+  /** 隐藏标签 */
+  display_required_only?: boolean;
+}
+
+// =============================================================================
+// 工具类型
+// =============================================================================
+
+/**
+ * 标注字段类型
+ */
+export type AnnotationFieldType =
+  | 'string'
+  | 'number'
+  | 'integer'
+  | 'boolean'
+  | 'array'
+  | 'object'
+  | 'select'
+  | 'multiselect'
+  | 'date'
+  | 'datetime'
+  | 'time'
+  | 'color'
+  | 'url'
+  | 'email'
+  | 'textarea'
+  | 'password';
+
+/**
+ * 标注工具配置
+ */
+export interface AnnotationToolConfig {
+  /** 工具名称 */
+  name: string;
+
+  /** 工具类型 */
+  type: AnnotationFieldType;
+
+  /** 工具配置 */
+  options?: Record<string, any>;
+
+  /** 验证规则 */
+  validation?: Record<string, any>;
+
+  /** 默认值 */
+  defaultValue?: any;
+
+  /** 是否必填 */
+  required?: boolean;
+
+  /** 显示条件 */
+  showIf?: Record<string, any>;
+}
+
+/**
+ * 常用JSON Schema模板
+ */
+export interface SchemaTemplates {
+  /** 基础文本字段 */
+  basicText: Record<string, any>;
+
+  /** 多行文本字段 */
+  textarea: Record<string, any>;
+
+  /** 数值字段 */
+  number: Record<string, any>;
+
+  /** 布尔选择 */
+  boolean: Record<string, any>;
+
+  /** 下拉选择 */
+  select: Record<string, any>;
+
+  /** 日期选择 */
+  date: Record<string, any>;
+
+  /** 对象容器 */
+  object: Record<string, any>;
+
+  /** 数组容器 */
+  array: Record<string, any>;
+}

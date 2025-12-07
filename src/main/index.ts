@@ -3,6 +3,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import * as fs from 'fs';
 import { registerIPCHandlers } from './ipc/index.js';
+import { annotationService } from './services/annotationService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +17,10 @@ class Application {
 
   private initializeApp(): void {
     // 应用准备就绪
-    app.whenReady().then(() => {
+    app.whenReady().then(async () => {
+      // 初始化标注服务
+      await annotationService.initialize();
+
       this.createMainWindow();
       registerIPCHandlers();
     });

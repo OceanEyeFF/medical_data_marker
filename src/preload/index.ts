@@ -73,6 +73,27 @@ interface ElectronAPI {
   // WADO URI file access (for Cornerstone3D)
   wadoReadFile: (filePath: string) => Promise<ArrayBuffer>;
 
+  // Annotation operations
+  createAnnotation: (request: any) => Promise<any>;
+  updateAnnotation: (id: string, updates: any) => Promise<any>;
+  deleteAnnotation: (id: string) => Promise<void>;
+  getAllAnnotations: () => Promise<any[]>;
+  getAnnotationsByImage: (imagePath: string) => Promise<any[]>;
+  deleteAnnotations: (ids: string[]) => Promise<void>;
+
+  // Config operations
+  createConfig: (request: any) => Promise<any>;
+  updateConfig: (id: string, updates: any) => Promise<any>;
+  deleteConfig: (id: string) => Promise<void>;
+  getAllConfigs: () => Promise<any[]>;
+  setDefaultConfig: (id: string) => Promise<void>;
+  resetConfigsToDefaults: () => Promise<void>;
+
+  // Export/Import
+  exportAnnotations: (format: string) => Promise<any>;
+  importAnnotations: (data: any, format: string) => Promise<any>;
+  getAnnotationStats: () => Promise<any>;
+
   // Utility functions
   generateId: () => string;
 }
@@ -112,6 +133,27 @@ try {
 
     // WADO URI file access (for Cornerstone3D)
     wadoReadFile: createIPCHandler('wado:read-file'),
+
+    // Annotation operations
+    createAnnotation: createIPCHandler('annotation:create'),
+    updateAnnotation: createIPCHandler('annotation:update'),
+    deleteAnnotation: createIPCHandler('annotation:delete'),
+    getAllAnnotations: createIPCHandler('annotation:getAll'),
+    getAnnotationsByImage: createIPCHandler('annotation:getByImage'),
+    deleteAnnotations: createIPCHandler('annotation:deleteBatch'),
+
+    // Config operations
+    createConfig: createIPCHandler('config:create'),
+    updateConfig: createIPCHandler('config:update'),
+    deleteConfig: createIPCHandler('config:delete'),
+    getAllConfigs: createIPCHandler('config:getAll'),
+    setDefaultConfig: createIPCHandler('config:setDefault'),
+    resetConfigsToDefaults: createIPCHandler('config:resetDefaults'),
+
+    // Export/Import
+    exportAnnotations: createIPCHandler('annotation:export'),
+    importAnnotations: createIPCHandler('annotation:import'),
+    getAnnotationStats: createIPCHandler('annotation:getStats'),
 
     // Utility functions
     generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`

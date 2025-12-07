@@ -41,6 +41,30 @@ declare global {
         error?: string;
       }>;
 
+      // WADO URI file access
+      wadoReadFile: (filePath: string) => Promise<ArrayBuffer>;
+
+      // Annotation operations
+      createAnnotation: (request: any) => Promise<any>;
+      updateAnnotation: (id: string, updates: any) => Promise<any>;
+      deleteAnnotation: (id: string) => Promise<void>;
+      getAllAnnotations: () => Promise<any[]>;
+      getAnnotationsByImage: (imagePath: string) => Promise<any[]>;
+      deleteAnnotations: (ids: string[]) => Promise<void>;
+
+      // Config operations
+      createConfig: (request: any) => Promise<any>;
+      updateConfig: (id: string, updates: any) => Promise<any>;
+      deleteConfig: (id: string) => Promise<void>;
+      getAllConfigs: () => Promise<any[]>;
+      setDefaultConfig: (id: string) => Promise<void>;
+      resetConfigsToDefaults: () => Promise<void>;
+
+      // Export/Import
+      exportAnnotations: (format: string) => Promise<any>;
+      importAnnotations: (data: any, format: string) => Promise<any>;
+      getAnnotationStats: () => Promise<any>;
+
       // Utility functions
       generateId: () => string;
     };
