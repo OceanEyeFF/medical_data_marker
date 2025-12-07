@@ -3,7 +3,7 @@
  * 整合所有功能面板的布局
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 // ✨ 阶段4: 布局优化 - 功能开关
 /**
@@ -19,7 +19,10 @@ import FileBrowser from './FileBrowser';
 import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
+import AnnotationForm from './AnnotationForm';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
+import { useConfigStore } from '../stores/configStore';
+import { useAnnotationStore } from '../stores/annotationStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { DicomWorkflow } from '../utils/dicomWorkflow';
 import { dicomFileManager } from '../utils/dicomFileManager';
@@ -55,10 +58,47 @@ function MainLayout() {
     sequences,
     selectedSequence,
     currentImageIndex,
+    currentImage,
     setSelectedSequence,
     setCurrentImageIndex,
     setError
   } = useDicomStore();
+
+  // ✨ 阶段3.2: 标注系统初始化 - 加载配置和标注数据
+  const { loadConfigs, configs, selectConfig } = useConfigStore();
+  const { loadAnnotations } = useAnnotationStore();
+
+  // 组件加载时初始化标注相关数据
+  useEffect(() => {
+    console.log('[MainLayout] 初始化标注系统...');
+
+    const initializeAnnotationSystem = async () => {
+      try {
+        // 加载配置
+        await loadConfigs();
+        console.log('[MainLayout] 配置加载完成');
+
+        // 加载标注
+        await loadAnnotations();
+        console.log('[MainLayout] 标注数据加载完成');
+
+        // 自动选择第一个配置作为默认配置
+        const { configs, selectedConfigId } = useConfigStore.getState();
+        if (configs.length > 0 && !selectedConfigId) {
+          // 优先选择默认配置，如果没有默认配置则选择第一个
+          const defaultConfig = configs.find(c => c.isDefault);
+          const configToSelect = defaultConfig || configs[0];
+          selectConfig(configToSelect.id);
+          console.log('[MainLayout] 已自动选择配置:', configToSelect.name);
+        }
+      } catch (error) {
+        console.error('[MainLayout] 初始化标注系统失败:', error);
+        setError(`初始化标注系统失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      }
+    };
+
+    initializeAnnotationSystem();
+  }, [loadConfigs, loadAnnotations, selectConfig, setError]);
 
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
@@ -421,15 +461,27 @@ function MainLayout() {
           )}
         </div>
 
-        {/* 右侧标注面板（暂留） */}
+        {/* ✨ 阶段3.2: 标注表单集成 - 右侧标注面板 */}
         <aside className="right-panel w-80 bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-semibold text-gray-800">标注面板</h2>
+            {currentImage?.filePath && (
+              <p className="text-xs text-gray-500 mt-1 truncate" title={currentImage.filePath}>
+                当前图像: {currentImage.filePath.split('/').pop()}
+              </p>
+            )}
           </div>
-          <div className="panel-content flex-1 p-4">
-            <div className="placeholder text-gray-500 text-center mt-8">
-              标注功能将在阶段3实现
-            </div>
+          <div className="panel-content flex-1 overflow-hidden">
+            <AnnotationForm
+              imagePath={currentImage?.filePath || null}
+              height="calc(100vh - 180px)"
+              onSave={(data) => {
+                console.log('[MainLayout] 标注保存成功:', data);
+              }}
+              onCancel={() => {
+                console.log('[MainLayout] 标注操作已取消');
+              }}
+            />
           </div>
         </aside>
       </div>

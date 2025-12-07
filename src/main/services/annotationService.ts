@@ -41,11 +41,18 @@ export class AnnotationService {
         await this.saveAnnotations([]);
       }
 
-      // 初始化配置文件
+      // 初始化配置文件，如果不存在则创建默认配置
       try {
         await fs.access(this.configsFile);
+        // 检查配置文件是否为空，如果为空则创建默认配置
+        const configsData = await fs.readFile(this.configsFile, 'utf-8');
+        if (!configsData.trim()) {
+          console.log('[AnnotationService] 配置文件为空，创建默认配置');
+          await this.resetConfigsToDefaults();
+        }
       } catch {
-        await this.saveConfigs([]);
+        console.log('[AnnotationService] 配置文件不存在，创建默认配置');
+        await this.resetConfigsToDefaults();
       }
 
       console.log('✅ 标注服务初始化完成');

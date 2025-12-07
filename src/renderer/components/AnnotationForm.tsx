@@ -11,7 +11,7 @@ import type { AnnotationConfig, FormValidationError } from '../../types/textAnno
 
 export interface AnnotationFormProps {
   /** 当前图像路径 */
-  imagePath?: string;
+  imagePath?: string | null;
 
   /** 是否只读模式 */
   readonly?: boolean;
