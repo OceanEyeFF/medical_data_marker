@@ -23,6 +23,8 @@ interface DicomViewerProps {
   onIndexChange?: (index: number) => void;  // 索引变化回调
   viewportType?: Enums.ViewportType;
   onError?: (error: Error) => void;
+  // ✨ 阶段4: 布局优化 - 动态高度支持
+  height?: string | number;     // 自定义高度，支持px或calc()
 }
 
 function DicomViewer({
@@ -32,7 +34,9 @@ function DicomViewer({
   currentIndex = 0,
   onIndexChange,
   viewportType = Enums.ViewportType.STACK,
-  onError
+  onError,
+  // ✨ 阶段4: 布局优化 - 动态高度支持
+  height
 }: DicomViewerProps) {
   const elementRef = useRef<HTMLDivElement>(null);
   const renderingEngineRef = useRef<RenderingEngine | null>(null);
@@ -346,7 +350,8 @@ function DicomViewer({
         className="dicom-viewer"
         style={{
           width: '100%',
-          height: '500px'
+          // ✨ 阶段4: 布局优化 - 动态高度计算
+          height: height || '500px'  // 支持自定义高度，默认为500px
         }}
       >
         {displayImageIds.length === 0 && !renderError && !loading && (

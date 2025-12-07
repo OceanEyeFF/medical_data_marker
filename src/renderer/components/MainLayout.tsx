@@ -4,6 +4,17 @@
  */
 
 import React, { useState } from 'react';
+
+// ✨ 阶段4: 布局优化 - 功能开关
+/**
+ * 功能开关配置
+ * 用于控制UI组件的显示/隐藏，便于功能隔离和调试
+ */
+const FEATURE_FLAGS = {
+  ENABLE_LOCAL_FILE_MODE: false,  // ⚠️ 本地文件模式已禁用 (阶段4布局优化)
+  ENABLE_DIRECTORY_MODE: true,    // ✅ 目录模式启用
+} as const;
+
 import FileBrowser from './FileBrowser';
 import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
@@ -16,14 +27,29 @@ import { ensureInitialization } from '../utils/cornerstoneInit';
 import { Enums } from '@cornerstonejs/core';
 
 function MainLayout() {
+  // ✨ 阶段4: 布局优化 - 状态管理
   const [workDir, setWorkDir] = useState<string | null>(null);
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
+
+  // @deprecated 阶段4: 本地文件模式已禁用，保留代码以便将来恢复
   const [activeTab, setActiveTab] = useState<'directory' | 'local'>('local');
   const [selectedLocalFile, setSelectedLocalFile] = useState<SelectedFile & { imageId?: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [manualPathMode, setManualPathMode] = useState(false);
   const [manualPath, setManualPath] = useState('');
+
   const isElectronReady = useElectronAPI();
+
+  // ✨ 阶段4: 布局优化 - 动态高度计算
+  /**
+   * 高度计算公式: calc(100vh - 532px)
+   * - 56px: header高度
+   * - 60px: panel-header高度
+   * - 400px: ImageNavigator高度 (阶段4调整)
+   * - 16px: 内边距总计
+   * 总计: 532px
+   */
+  const viewerHeight = 'calc(100vh - 532px)';
 
   const {
     sequences,
@@ -228,58 +254,74 @@ function MainLayout() {
       <div className="content-area flex-1 flex overflow-hidden">
         {/* 左侧文件浏览器/选择器 */}
         <div className="left-panel w-80 bg-white border-r border-gray-200 flex flex-col">
-          {/* 标签页导航 */}
-          <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
-            <button
-              onClick={() => setActiveTab('local')}
-              className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === 'local'
-                  ? 'border-blue-500 text-blue-600 bg-blue-50'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              本地文件
-            </button>
-            <button
-              onClick={() => setActiveTab('directory')}
-              className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === 'directory'
-                  ? 'border-blue-500 text-blue-600 bg-blue-50'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              目录浏览
-            </button>
-          </div>
+          {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
+          {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
+            <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
+              <button
+                onClick={() => setActiveTab('local')}
+                className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === 'local'
+                    ? 'border-blue-500 text-blue-600 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                本地文件
+              </button>
+              <button
+                onClick={() => setActiveTab('directory')}
+                className={`flex-1 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === 'directory'
+                    ? 'border-blue-500 text-blue-600 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                目录浏览
+              </button>
+            </div>
+          )}
 
-          {/* 标签页内容 */}
+          {/* ✨ 阶段4: 布局优化 - 标签页内容 (简化) */}
           <div className="tab-content flex-1 overflow-hidden">
-            {activeTab === 'local' ? (
-              <div className="p-4">
-                <FileSelector onFileSelect={handleLocalFileSelect} />
+            {/* @deprecated 阶段4: 本地文件模式已禁用，保留代码以便将来恢复 */}
+            {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE ? (
+              activeTab === 'local' ? (
+                <div className="p-4">
+                  <FileSelector onFileSelect={handleLocalFileSelect} />
 
-                {selectedLocalFile && (
-                  <div className="mt-6 pt-6 border-t border-gray-200">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-medium text-gray-900">
-                          当前文件
-                        </h3>
-                        <p className="text-sm text-gray-500">
-                          {selectedLocalFile.name}
-                        </p>
+                  {selectedLocalFile && (
+                    <div className="mt-6 pt-6 border-t border-gray-200">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-medium text-gray-900">
+                            当前文件
+                          </h3>
+                          <p className="text-sm text-gray-500">
+                            {selectedLocalFile.name}
+                          </p>
+                        </div>
+                        <button
+                          onClick={handleClearLocalFile}
+                          className="ml-4 px-3 py-1 text-sm text-red-600 hover:text-red-800"
+                        >
+                          清除
+                        </button>
                       </div>
-                      <button
-                        onClick={handleClearLocalFile}
-                        className="ml-4 px-3 py-1 text-sm text-red-600 hover:text-red-800"
-                      >
-                        清除
-                      </button>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              ) : (
+                <FileBrowser
+                  workDir={workDir}
+                  onSelectDirectory={handleSelectDirectory}
+                  onSelectWorkDir={handleWorkDirSelect}
+                  manualPathMode={manualPathMode}
+                  setManualPathMode={setManualPathMode}
+                  manualPath={manualPath}
+                  setManualPath={setManualPath}
+                />
+              )
             ) : (
+              // ✨ 阶段4: 布局优化 - 统一渲染FileBrowser (目录浏览模式)
               <FileBrowser
                 workDir={workDir}
                 onSelectDirectory={handleSelectDirectory}
@@ -293,7 +335,7 @@ function MainLayout() {
           </div>
         </div>
 
-        {/* 中央查看器区域 */}
+        {/* ✨ 阶段4: 布局优化 - 中央查看器区域 (动态高度) */}
         <div className="center-panel flex-1 flex flex-col bg-gray-800">
           {/* 查看器标题栏 */}
           <div className="panel-header bg-gray-900 border-b border-gray-700 px-4 py-3">
@@ -336,6 +378,8 @@ function MainLayout() {
                 imageId={selectedLocalFile.imageId}
                 fileName={selectedLocalFile.name}
                 viewportType={Enums.ViewportType.STACK}
+                // ✨ 阶段4: 布局优化 - 传递动态高度
+                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
@@ -349,6 +393,8 @@ function MainLayout() {
                   setCurrentImageIndex(index);
                 }}
                 viewportType={Enums.ViewportType.STACK}
+                // ✨ 阶段4: 布局优化 - 传递动态高度
+                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
