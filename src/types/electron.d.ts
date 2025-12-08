@@ -44,13 +44,22 @@ declare global {
       // WADO URI file access
       wadoReadFile: (filePath: string) => Promise<ArrayBuffer>;
 
-      // Annotation operations
+      // Annotation operations (image-level - legacy)
       createAnnotation: (request: any) => Promise<any>;
       updateAnnotation: (id: string, updates: any) => Promise<any>;
       deleteAnnotation: (id: string) => Promise<void>;
       getAllAnnotations: () => Promise<any[]>;
       getAnnotationsByImage: (imagePath: string) => Promise<any[]>;
       deleteAnnotations: (ids: string[]) => Promise<void>;
+
+      // Case annotation operations (case-level - Stage 3)
+      createCaseAnnotation: (casePath: string, request: any) => Promise<any>;
+      getCaseAnnotation: (casePath: string) => Promise<any>;
+      updateCaseAnnotation: (casePath: string, updates: any) => Promise<any>;
+      deleteCaseAnnotation: (casePath: string) => Promise<void>;
+      scanCases: (rootPath: string) => Promise<any[]>;
+      searchCaseAnnotations: (query: any) => Promise<any[]>;
+      batchUpdateCaseAnnotations: (casePaths: string[], updates: any) => Promise<void>;
 
       // Config operations
       createConfig: (request: any) => Promise<any>;

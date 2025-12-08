@@ -1,12 +1,125 @@
 /**
  * 医疗数据标记工具 - 文本标注类型定义
  * 基于JSON Schema的动态表单标注系统
+ * 支持病例级和图像级标注
  */
 
 export {}
 
 // =============================================================================
-// 核心标注接口
+// 病例级标注接口 (阶段3新增)
+// =============================================================================
+
+/**
+ * 病例标注接口
+ * 代表一个完整病例的标注信息
+ */
+export interface PatientCaseAnnotation {
+  /** 病例唯一标识（第三级文件夹名） */
+  id: string;
+
+  /** 病例路径（相对于根目录） */
+  path: string;
+
+  /** 征象描述（自然语言） */
+  findings: string;
+
+  /** 诊断结论（自然语言） */
+  diagnosis: string;
+
+  /** 额外信息（标签数组） */
+  extra_info: string[];
+
+  /** 高价值图像（文件名数组） */
+  high_value_images: string[];
+
+  /** JSON Schema扩展数据 */
+  content: Record<string, any>;
+
+  /** 创建时间 */
+  createdAt: Date;
+
+  /** 更新时间 */
+  updatedAt: Date;
+
+  /** 标注医生 */
+  annotatedBy: string;
+}
+
+/**
+ * 病例信息接口
+ * 用于病例导航和列表显示
+ */
+export interface CaseInfo {
+  id: string;
+  path: string;
+  modality: string;
+  imageCount: number;
+  hasAnnotation: boolean;
+  lastModified: Date;
+  images: string[];
+}
+
+/**
+ * 创建病例标注请求
+ */
+export interface CreateCaseAnnotationRequest {
+  path: string;
+  findings: string;
+  diagnosis: string;
+  extra_info?: string[];
+  high_value_images?: string[];
+  content?: Record<string, any>;
+  annotatedBy?: string;
+}
+
+/**
+ * 更新病例标注请求
+ */
+export interface UpdateCaseAnnotationRequest {
+  findings?: string;
+  diagnosis?: string;
+  extra_info?: string[];
+  high_value_images?: string[];
+  content?: Record<string, any>;
+}
+
+/**
+ * 病例标注查询参数
+ */
+export interface CaseAnnotationQueryParams {
+  modality?: string;
+  hasAnnotation?: boolean;
+  dateRange?: { start: Date; end: Date };
+  searchText?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * 病例状态接口
+ */
+export interface CaseState {
+  cases: CaseInfo[];
+  selectedCasePath: string | null;
+  currentCaseAnnotation: PatientCaseAnnotation | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+/**
+ * 病例标注状态接口
+ */
+export interface CaseAnnotationState {
+  annotations: PatientCaseAnnotation[];
+  selectedAnnotationId: string | null;
+  currentConfigId: string | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+// =============================================================================
+// 核心标注接口 (图像级 - 保留)
 // =============================================================================
 
 /**
