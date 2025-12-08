@@ -478,7 +478,8 @@ function MainLayout() {
         </div>
 
         {/* ✨ 阶段3.2: 病例标注表单集成 - 右侧标注面板 */}
-        <aside className="right-panel w-96 bg-gray-50 border-l border-gray-200 flex flex-col">
+        {/* ✨ 阶段4.1: 响应式宽度优化 - 根据屏幕尺寸调整面板宽度 */}
+        <aside className="right-panel w-96 md:w-[500px] lg:w-[600px] bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
             {selectedCasePath && (
@@ -491,7 +492,8 @@ function MainLayout() {
             <CaseAnnotationForm
               casePath={selectedCasePath || undefined}
               imageFiles={selectedSequence?.images.map(img => img.filePath.split('/').pop() || '') || []}
-              height="calc(100vh - 200px)"
+              // ✨ 阶段4.1: 优化高度计算，更充分利用屏幕空间
+              height="calc(100vh - 76px)"
               onSave={(data) => {
                 console.log('[MainLayout] 病例标注保存成功:', data);
               }}
