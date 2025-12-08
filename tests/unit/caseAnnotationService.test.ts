@@ -4,9 +4,10 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 
 // 模拟fs模块
-vi.mock('fs/promises');
-vi.mock('fs/promises', () => ({
-  default: {
+vi.mock('fs/promises', async () => {
+  const actual = await vi.importActual<typeof import('fs/promises')>('fs/promises');
+  return {
+    ...actual,
     readFile: vi.fn(),
     writeFile: vi.fn(),
     unlink: vi.fn(),
@@ -15,8 +16,8 @@ vi.mock('fs/promises', () => ({
     stat: vi.fn(),
     access: vi.fn(),
     mkdir: vi.fn(),
-  },
-}));
+  };
+});
 
 describe('CaseAnnotationService', () => {
   let service: CaseAnnotationService;
