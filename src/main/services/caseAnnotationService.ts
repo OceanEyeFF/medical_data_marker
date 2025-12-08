@@ -11,6 +11,8 @@ import {
   CreateCaseAnnotationRequest,
   UpdateCaseAnnotationRequest,
   CaseAnnotationQueryParams,
+  CaseScanOptions,
+  CaseScanResult,
 } from '../../types/textAnnotation';
 import { FileSystemService } from './fileSystemService.js';
 
@@ -19,7 +21,10 @@ import { FileSystemService } from './fileSystemService.js';
  */
 export class CaseAnnotationService {
   private annotationsCache: Map<string, PatientCaseAnnotation> = new Map();
+  private casesCache: Map<string, { cases: CaseInfo[]; timestamp: number }> = new Map();
   private fileSystemService: FileSystemService;
+  private scanAbortController: AbortController | null = null;
+  private readonly CACHE_TTL = 5 * 60 * 1000; // 5分钟缓存
 
   constructor() {
     this.fileSystemService = new FileSystemService();
@@ -214,19 +219,88 @@ export class CaseAnnotationService {
   }
 
   /**
-   * 扫描病例列表
+   * 扫描病例列表（基础版本）
    */
   async scanCases(rootPath: string): Promise<CaseInfo[]> {
+    const result = await this.scanCasesWithOptions(rootPath, { useCache: false });
+    return result.cases;
+  }
+
+  /**
+   * 扫描病例列表（增强版本）
+   */
+  async scanCasesWithOptions(rootPath: string, options: CaseScanOptions = {}): Promise<CaseScanResult> {
+    const startTime = Date.now();
+    this.scanAbortController = new AbortController();
+
     try {
-      const cases: CaseInfo[] = [];
+      // 检查缓存
+      if (options.useCache !== false) {
+        const cached = this.getCachedCases(rootPath);
+        if (cached) {
+          const filtered = this.applyFiltersAndSort(cached, options);
+          const paginated = this.applyPagination(filtered, options.pagination);
 
-      // 递归扫描第三级文件夹作为病例
-      await this.scanDirectoryRecursive(rootPath, 0, cases);
+          return {
+            cases: paginated.cases,
+            total: filtered.length,
+            page: options.pagination?.page || 1,
+            pageSize: options.pagination?.pageSize || filtered.length,
+            hasMore: filtered.length > (options.pagination?.page || 1) * (options.pagination?.pageSize || filtered.length),
+            scanTime: Date.now() - startTime,
+          };
+        }
+      }
 
-      return cases;
+      const allCases: CaseInfo[] = [];
+      const totalDirs = await this.countDirectories(rootPath);
+      let processedDirs = 0;
+
+      // 递归扫描
+      await this.scanDirectoryRecursive(rootPath, 0, allCases, 3, {
+        abortController: this.scanAbortController,
+        onProgress: (progress) => {
+          processedDirs++;
+          const overallProgress = Math.floor((processedDirs / totalDirs) * 100);
+          options.onProgress?.(overallProgress);
+        },
+      });
+
+      // 应用过滤、排序和分页
+      const filtered = this.applyFiltersAndSort(allCases, options);
+      const paginated = this.applyPagination(filtered, options.pagination);
+
+      // 更新缓存
+      if (options.useCache !== false) {
+        this.updateCache(rootPath, allCases);
+      }
+
+      return {
+        cases: paginated.cases,
+        total: filtered.length,
+        page: options.pagination?.page || 1,
+        pageSize: options.pagination?.pageSize || filtered.length,
+        hasMore: filtered.length > (options.pagination?.page || 1) * (options.pagination?.pageSize || filtered.length),
+        scanTime: Date.now() - startTime,
+      };
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new Error('扫描已取消');
+      }
       console.error('扫描病例列表失败:', error);
       throw new Error(`扫描病例列表失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      this.scanAbortController = null;
+    }
+  }
+
+  /**
+   * 取消当前扫描
+   */
+  cancelScan(): void {
+    if (this.scanAbortController) {
+      this.scanAbortController.abort();
+      this.scanAbortController = null;
     }
   }
 
@@ -237,9 +311,18 @@ export class CaseAnnotationService {
     dirPath: string,
     depth: number,
     cases: CaseInfo[],
-    maxDepth: number = 3
+    maxDepth: number = 3,
+    options?: {
+      abortController?: AbortController;
+      onProgress?: (progress: number) => void;
+    }
   ): Promise<void> {
     try {
+      // 检查是否取消
+      if (options?.abortController?.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
       // 限制扫描深度（第三级文件夹作为病例）
       if (depth >= maxDepth) {
         // 这是第三级文件夹，即一个病例
@@ -271,6 +354,9 @@ export class CaseAnnotationService {
           images: dicomFiles,
         });
 
+        // 触发进度回调
+        options?.onProgress?.(depth * 10);
+
         return;
       }
 
@@ -282,11 +368,15 @@ export class CaseAnnotationService {
         .filter(entry => entry.isDirectory())
         .map(entry => {
           const subdirPath = path.join(dirPath, entry.name);
-          return this.scanDirectoryRecursive(subdirPath, depth + 1, cases, maxDepth);
+          return this.scanDirectoryRecursive(subdirPath, depth + 1, cases, maxDepth, options);
         });
 
       await Promise.all(subdirPromises);
     } catch (error) {
+      // 检查是否为取消错误
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw error;
+      }
       console.error(`扫描目录失败 ${dirPath}:`, error);
       // 静默处理错误，继续扫描其他目录
     }
@@ -362,6 +452,516 @@ export class CaseAnnotationService {
     } catch (error) {
       // 文件不存在或解析失败
       return null;
+    }
+  }
+
+  /**
+   * 导出单个病例标注
+   */
+  async exportCaseAnnotation(casePath: string): Promise<string> {
+    try {
+      const annotation = await this.getCaseAnnotation(casePath);
+      if (!annotation) {
+        throw new Error('病例标注不存在');
+      }
+
+      const exportData = {
+        version: '2.0.0',
+        exportedAt: new Date().toISOString(),
+        casePath: path.relative(await this.getRootPath(casePath), casePath),
+        annotation,
+      };
+
+      return JSON.stringify(exportData, null, 2);
+    } catch (error) {
+      console.error('导出病例标注失败:', error);
+      throw new Error(`导出病例标注失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 批量导出病例标注
+   */
+  async exportCasesJSON(
+    casePaths?: string[],
+    query?: CaseAnnotationQueryParams
+  ): Promise<string> {
+    try {
+      let cases: CaseInfo[];
+
+      if (casePaths && casePaths.length > 0) {
+        // 导出指定病例
+        cases = [];
+        for (const casePath of casePaths) {
+          const caseId = path.basename(casePath);
+          const dicomFiles = await this.fileSystemService.getDicomFiles(casePath);
+          const hasAnnotation = await this.checkAnnotationExists(casePath);
+          cases.push({
+            id: caseId,
+            path: path.relative(await this.getRootPath(casePath), casePath),
+            modality: this.extractModality(casePath),
+            imageCount: dicomFiles.length,
+            hasAnnotation,
+            lastModified: new Date(),
+            images: dicomFiles,
+          });
+        }
+      } else if (query) {
+        // 根据查询条件导出
+        const annotations = await this.searchCaseAnnotations(query);
+        cases = annotations.map(a => ({
+          id: a.id,
+          path: a.path,
+          modality: this.extractModality(a.path),
+          imageCount: 0,
+          hasAnnotation: true,
+          lastModified: a.updatedAt,
+          images: [],
+        }));
+      } else {
+        // 导出所有病例
+        const rootPath = await this.getRootPath(casePaths?.[0] || '');
+        cases = await this.scanCases(rootPath);
+      }
+
+      const exportData: {
+        version: string;
+        exportedAt: string;
+        totalCases: number;
+        cases: Array<{ casePath: string; annotation: PatientCaseAnnotation }>;
+      } = {
+        version: '2.0.0',
+        exportedAt: new Date().toISOString(),
+        totalCases: cases.length,
+        cases: [],
+      };
+
+      for (const caseInfo of cases) {
+        const fullCasePath = path.isAbsolute(caseInfo.path)
+          ? caseInfo.path
+          : path.join(await this.getRootPath(caseInfo.path), caseInfo.path);
+        const annotation = await this.getCaseAnnotation(fullCasePath);
+        if (annotation) {
+          exportData.cases.push({
+            casePath: caseInfo.path,
+            annotation,
+          });
+        }
+      }
+
+      return JSON.stringify(exportData, null, 2);
+    } catch (error) {
+      console.error('批量导出病例标注失败:', error);
+      throw new Error(`批量导出失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 导入病例标注
+   */
+  async importCasesJSON(jsonData: string, rootPath?: string): Promise<{ imported: number; skipped: number }> {
+    try {
+      const importData = JSON.parse(jsonData);
+
+      // 验证导入数据格式
+      if (!importData.version || !importData.cases || !Array.isArray(importData.cases)) {
+        throw new Error('导入数据格式错误');
+      }
+
+      let importedCount = 0;
+      let skippedCount = 0;
+      const basePath = rootPath || await this.getRootPath(importData.cases[0]?.casePath || '');
+
+      for (const caseData of importData.cases) {
+        try {
+          const casePath = path.isAbsolute(caseData.casePath)
+            ? caseData.casePath
+            : path.join(basePath, caseData.casePath);
+
+          // 验证病例路径
+          if (!await this.fileSystemService.pathExists(casePath)) {
+            console.warn(`病例文件夹不存在，跳过: ${caseData.casePath}`);
+            skippedCount++;
+            continue;
+          }
+
+          // 验证标注数据
+          this.validateCaseAnnotation(caseData.annotation);
+
+          // 导入标注
+          await this.createCaseAnnotation(casePath, {
+            path: caseData.annotation.path,
+            findings: caseData.annotation.findings,
+            diagnosis: caseData.annotation.diagnosis,
+            extra_info: caseData.annotation.extra_info,
+            high_value_images: caseData.annotation.high_value_images,
+            content: caseData.annotation.content,
+            annotatedBy: caseData.annotation.annotatedBy
+          });
+          importedCount++;
+        } catch (error) {
+          console.warn(`导入病例失败 ${caseData.casePath}:`, error);
+          skippedCount++;
+        }
+      }
+
+      console.log(`✅ 导入完成: 成功 ${importedCount} 个, 跳过 ${skippedCount} 个`);
+      return { imported: importedCount, skipped: skippedCount };
+    } catch (error) {
+      console.error('导入JSON失败:', error);
+      throw new Error(`导入失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 获取统计信息
+   */
+  async getStats(rootPath?: string): Promise<any> {
+    try {
+      const cases = await this.scanCases(rootPath || await this.getRootPath(''));
+      const annotations = await this.searchCaseAnnotations({});
+
+      // 基本统计
+      const totalCases = cases.length;
+      const annotatedCases = annotations.length;
+      const annotationRate = totalCases > 0 ? (annotatedCases / totalCases) : 0;
+
+      // 按模态统计
+      const byModality: { [key: string]: { total: number; annotated: number } } = {};
+      cases.forEach(caseInfo => {
+        if (!byModality[caseInfo.modality]) {
+          byModality[caseInfo.modality] = { total: 0, annotated: 0 };
+        }
+        byModality[caseInfo.modality].total++;
+        if (caseInfo.hasAnnotation) {
+          byModality[caseInfo.modality].annotated++;
+        }
+      });
+
+      // 按征象关键词统计
+      const findingsMap = new Map<string, number>();
+      annotations.forEach(annotation => {
+        const keywords = this.extractKeywords(annotation.findings);
+        keywords.forEach(keyword => {
+          findingsMap.set(keyword, (findingsMap.get(keyword) || 0) + 1);
+        });
+      });
+
+      const byFindings = Array.from(findingsMap.entries())
+        .map(([keyword, count]) => ({ keyword, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 20);
+
+      // 按诊断关键词统计
+      const diagnosisMap = new Map<string, number>();
+      annotations.forEach(annotation => {
+        const keywords = this.extractKeywords(annotation.diagnosis);
+        keywords.forEach(keyword => {
+          diagnosisMap.set(keyword, (diagnosisMap.get(keyword) || 0) + 1);
+        });
+      });
+
+      const byDiagnosis = Array.from(diagnosisMap.entries())
+        .map(([keyword, count]) => ({ keyword, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 20);
+
+      // 时间统计
+      const timestamps = annotations.map(a => a.updatedAt.getTime());
+      const timeRange = {
+        earliest: timestamps.length > 0 ? new Date(Math.min(...timestamps)) : null,
+        latest: timestamps.length > 0 ? new Date(Math.max(...timestamps)) : null
+      };
+
+      // 标注者统计
+      const annotatorMap = new Map<string, number>();
+      annotations.forEach(annotation => {
+        const annotator = annotation.annotatedBy;
+        annotatorMap.set(annotator, (annotatorMap.get(annotator) || 0) + 1);
+      });
+
+      const byAnnotator = Array.from(annotatorMap.entries())
+        .map(([annotator, count]) => ({ annotator, count }))
+        .sort((a, b) => b.count - a.count);
+
+      return {
+        totalCases,
+        annotatedCases,
+        annotationRate,
+        byModality,
+        byFindings,
+        byDiagnosis,
+        timeRange,
+        byAnnotator
+      };
+    } catch (error) {
+      console.error('获取统计信息失败:', error);
+      throw new Error(`获取统计信息失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 创建备份
+   */
+  async createBackup(rootPath?: string): Promise<string> {
+    try {
+      const dataDir = path.join(process.env.HOME || process.env.USERPROFILE || '.', '.medical-data-marker');
+      await fs.mkdir(dataDir, { recursive: true });
+
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const backupDir = path.join(dataDir, 'backups');
+      await fs.mkdir(backupDir, { recursive: true });
+      const backupFile = path.join(backupDir, `backup-${timestamp}.json`);
+
+      // 导出所有病例标注
+      const exportData = await this.exportCasesJSON();
+
+      // 写入备份文件
+      await fs.writeFile(backupFile, exportData, 'utf-8');
+
+      console.log(`✅ 备份创建成功: ${backupFile}`);
+      return backupFile;
+    } catch (error) {
+      console.error('创建备份失败:', error);
+      throw new Error(`创建备份失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 从备份恢复数据
+   */
+  async restoreFromBackup(backupFile: string, rootPath?: string): Promise<{ restored: number; skipped: number }> {
+    try {
+      // 验证备份文件
+      if (!await this.fileSystemService.pathExists(backupFile)) {
+        throw new Error('备份文件不存在');
+      }
+
+      // 读取备份数据
+      const backupData = await fs.readFile(backupFile, 'utf-8');
+
+      // 导入数据
+      const result = await this.importCasesJSON(backupData, rootPath);
+
+      console.log(`✅ 数据恢复完成: 成功 ${result.imported} 个, 跳过 ${result.skipped} 个`);
+      return { restored: result.imported, skipped: result.skipped };
+    } catch (error) {
+      console.error('恢复数据失败:', error);
+      throw new Error(`恢复数据失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  }
+
+  /**
+   * 验证病例标注数据
+   */
+  private validateCaseAnnotation(annotation: any): void {
+    // 基本结构验证
+    if (!annotation || typeof annotation !== 'object') {
+      throw new Error('病例标注数据格式错误: 不是对象');
+    }
+
+    // 必填字段验证
+    const requiredFields = ['id', 'findings', 'diagnosis'];
+    for (const field of requiredFields) {
+      if (!annotation.hasOwnProperty(field)) {
+        throw new Error(`病例标注缺少必填字段: ${field}`);
+      }
+    }
+
+    // 类型验证
+    if (typeof annotation.id !== 'string') {
+      throw new Error('病例ID必须是字符串');
+    }
+    if (typeof annotation.findings !== 'string') {
+      throw new Error('征象描述必须是字符串');
+    }
+    if (typeof annotation.diagnosis !== 'string') {
+      throw new Error('诊断结论必须是字符串');
+    }
+
+    // 数组字段验证
+    if (annotation.extra_info && !Array.isArray(annotation.extra_info)) {
+      throw new Error('额外信息必须是数组');
+    }
+    if (annotation.high_value_images && !Array.isArray(annotation.high_value_images)) {
+      throw new Error('高价值图像必须是数组');
+    }
+
+    // 内容验证
+    if (annotation.findings.length < 10) {
+      throw new Error('征象描述至少10个字符');
+    }
+    if (annotation.diagnosis.length < 10) {
+      throw new Error('诊断结论至少10个字符');
+    }
+  }
+
+  /**
+   * 提取关键词
+   */
+  private extractKeywords(text: string): string[] {
+    // 简单的关键词提取
+    const keywords = text.match(/\b\w{2,}\b/g) || [];
+    const stopWords = new Set(['可见', '未见', '明显', '建议', '复查', '对称', '正常', '检查', '显示']);
+    return keywords.filter(keyword => !stopWords.has(keyword));
+  }
+
+  /**
+   * 获取根路径
+   */
+  private async getRootPath(casePath: string): Promise<string> {
+    // 尝试从casePath推导根路径
+    if (!casePath) return '';
+
+    const parts = casePath.split(path.sep);
+    if (parts.length >= 3) {
+      // 假设根路径是第三级文件夹的父目录
+      return path.join(...parts.slice(0, parts.length - 2));
+    }
+    return path.dirname(casePath);
+  }
+
+  /**
+   * 应用过滤和排序
+   */
+  private applyFiltersAndSort(cases: CaseInfo[], options: CaseScanOptions): CaseInfo[] {
+    let filtered = [...cases];
+
+    // 应用过滤条件
+    if (options.filters) {
+      if (options.filters.modality) {
+        filtered = filtered.filter(c => c.modality === options.filters!.modality);
+      }
+      if (options.filters.hasAnnotation !== undefined) {
+        filtered = filtered.filter(c => c.hasAnnotation === options.filters!.hasAnnotation);
+      }
+      if (options.filters.dateFrom) {
+        filtered = filtered.filter(c => c.lastModified >= options.filters!.dateFrom!);
+      }
+      if (options.filters.dateTo) {
+        filtered = filtered.filter(c => c.lastModified <= options.filters!.dateTo!);
+      }
+    }
+
+    // 应用搜索
+    if (options.searchQuery) {
+      const query = options.searchQuery.toLowerCase();
+      filtered = filtered.filter(c =>
+        c.id.toLowerCase().includes(query) ||
+        c.modality.toLowerCase().includes(query) ||
+        c.path.toLowerCase().includes(query)
+      );
+    }
+
+    // 应用排序
+    const sortBy = options.sortBy || 'id';
+    const sortOrder = options.sortOrder || 'asc';
+
+    filtered.sort((a, b) => {
+      let valueA: any, valueB: any;
+
+      switch (sortBy) {
+        case 'id':
+          valueA = a.id;
+          valueB = b.id;
+          break;
+        case 'modality':
+          valueA = a.modality;
+          valueB = b.modality;
+          break;
+        case 'imageCount':
+          valueA = a.imageCount;
+          valueB = b.imageCount;
+          break;
+        case 'lastModified':
+          valueA = a.lastModified.getTime();
+          valueB = b.lastModified.getTime();
+          break;
+        default:
+          return 0;
+      }
+
+      if (valueA < valueB) return sortOrder === 'asc' ? -1 : 1;
+      if (valueA > valueB) return sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    return filtered;
+  }
+
+  /**
+   * 应用分页
+   */
+  private applyPagination(cases: CaseInfo[], pagination?: { page: number; pageSize: number }): { cases: CaseInfo[]; total: number } {
+    if (!pagination) {
+      return { cases, total: cases.length };
+    }
+
+    const { page, pageSize } = pagination;
+    const start = (page - 1) * pageSize;
+    const end = start + pageSize;
+
+    return {
+      cases: cases.slice(start, end),
+      total: cases.length,
+    };
+  }
+
+  /**
+   * 获取缓存的病例
+   */
+  private getCachedCases(rootPath: string): CaseInfo[] | null {
+    const cached = this.casesCache.get(rootPath);
+    if (!cached) return null;
+
+    // 检查缓存是否过期
+    if (Date.now() - cached.timestamp > this.CACHE_TTL) {
+      this.casesCache.delete(rootPath);
+      return null;
+    }
+
+    return cached.cases;
+  }
+
+  /**
+   * 更新缓存
+   */
+  private updateCache(rootPath: string, cases: CaseInfo[]): void {
+    this.casesCache.set(rootPath, {
+      cases,
+      timestamp: Date.now(),
+    });
+  }
+
+  /**
+   * 统计目录数量
+   */
+  private async countDirectories(rootPath: string): Promise<number> {
+    try {
+      let count = 0;
+      await this.countDirectoriesRecursive(rootPath, 0, () => count++);
+      return count;
+    } catch {
+      return 100; // 默认值
+    }
+  }
+
+  /**
+   * 递归统计目录数量
+   */
+  private async countDirectoriesRecursive(dirPath: string, depth: number, counter: () => void): Promise<void> {
+    if (depth >= 3) return;
+
+    try {
+      const entries = await fs.readdir(dirPath, { withFileTypes: true });
+      const subdirs = entries.filter(entry => entry.isDirectory());
+
+      for (const subdir of subdirs) {
+        counter();
+        await this.countDirectoriesRecursive(path.join(dirPath, subdir.name), depth + 1, counter);
+      }
+    } catch {
+      // 静默处理错误
     }
   }
 }

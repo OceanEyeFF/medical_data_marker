@@ -58,6 +58,8 @@ declare global {
       updateCaseAnnotation: (casePath: string, updates: any) => Promise<any>;
       deleteCaseAnnotation: (casePath: string) => Promise<void>;
       scanCases: (rootPath: string) => Promise<any[]>;
+      scanCasesWithOptions: (rootPath: string, options?: any) => Promise<any>;
+      cancelScan: () => Promise<void>;
       searchCaseAnnotations: (query: any) => Promise<any[]>;
       batchUpdateCaseAnnotations: (casePaths: string[], updates: any) => Promise<void>;
 

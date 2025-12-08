@@ -87,8 +87,18 @@ interface ElectronAPI {
   updateCaseAnnotation: (casePath: string, updates: any) => Promise<any>;
   deleteCaseAnnotation: (casePath: string) => Promise<void>;
   scanCases: (rootPath: string) => Promise<any[]>;
+  scanCasesWithOptions: (rootPath: string, options?: any) => Promise<any>;
+  cancelScan: () => Promise<void>;
   searchCaseAnnotations: (query: any) => Promise<any[]>;
   batchUpdateCaseAnnotations: (casePaths: string[], updates: any) => Promise<void>;
+
+  // Case export/import operations
+  exportCaseAnnotation: (casePath: string) => Promise<string>;
+  exportCasesJSON: (casePaths?: string[], query?: any) => Promise<string>;
+  importCasesJSON: (jsonData: string, rootPath?: string) => Promise<{ imported: number; skipped: number }>;
+  getCaseStats: (rootPath?: string) => Promise<any>;
+  createBackup: (rootPath?: string) => Promise<string>;
+  restoreBackup: (backupFile: string, rootPath?: string) => Promise<{ restored: number; skipped: number }>;
 
   // Config operations
   createConfig: (request: any) => Promise<any>;
@@ -157,8 +167,18 @@ try {
     updateCaseAnnotation: createIPCHandler('case:updateAnnotation'),
     deleteCaseAnnotation: createIPCHandler('case:deleteAnnotation'),
     scanCases: createIPCHandler('case:scanCases'),
+    scanCasesWithOptions: createIPCHandler('case:scanCasesWithOptions'),
+    cancelScan: createIPCHandler('case:cancelScan'),
     searchCaseAnnotations: createIPCHandler('case:searchAnnotations'),
     batchUpdateCaseAnnotations: createIPCHandler('case:batchUpdate'),
+
+    // Case export/import operations
+    exportCaseAnnotation: createIPCHandler('case:exportCase'),
+    exportCasesJSON: createIPCHandler('case:exportCases'),
+    importCasesJSON: createIPCHandler('case:importCases'),
+    getCaseStats: createIPCHandler('case:getStats'),
+    createBackup: createIPCHandler('case:createBackup'),
+    restoreBackup: createIPCHandler('case:restoreBackup'),
 
     // Config operations
     createConfig: createIPCHandler('config:create'),

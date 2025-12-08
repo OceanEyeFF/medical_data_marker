@@ -112,6 +112,20 @@ export class FileSystemService {
   }
 
   /**
+   * 检查路径是否存在（文件或目录）
+   * @param targetPath 目标路径
+   * @returns 是否存在
+   */
+  async pathExists(targetPath: string): Promise<boolean> {
+    try {
+      await fs.access(targetPath, fs.constants.F_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 获取目录中的所有DICOM文件
    * @param dirPath 目录路径
    * @returns DICOM文件路径列表

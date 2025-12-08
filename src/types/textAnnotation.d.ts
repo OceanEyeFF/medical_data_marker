@@ -61,6 +61,84 @@ export interface CaseInfo {
 }
 
 /**
+ * 病例扫描选项
+ */
+export interface CaseScanOptions {
+  /** 过滤条件 */
+  filters?: {
+    modality?: string;
+    hasAnnotation?: boolean;
+    dateFrom?: Date;
+    dateTo?: Date;
+  };
+  /** 排序字段 */
+  sortBy?: 'id' | 'modality' | 'imageCount' | 'lastModified';
+  /** 排序方向 */
+  sortOrder?: 'asc' | 'desc';
+  /** 搜索关键词 */
+  searchQuery?: string;
+  /** 分页设置 */
+  pagination?: {
+    page: number;
+    pageSize: number;
+  };
+  /** 是否启用缓存 */
+  useCache?: boolean;
+  /** 是否启用增量扫描 */
+  incremental?: boolean;
+  /** 进度回调 */
+  onProgress?: (progress: number) => void;
+}
+
+/**
+ * 病例扫描结果
+ */
+export interface CaseScanResult {
+  cases: CaseInfo[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  scanTime: number;
+}
+
+/**
+ * 病例导航状态
+ */
+export interface CaseNavigationState {
+  /** 病例列表 */
+  cases: CaseInfo[];
+  /** 当前选中病例 */
+  selectedCaseId: string | null;
+  /** 过滤条件 */
+  filters: {
+    modality: string | null;
+    hasAnnotation: boolean | null;
+    dateFrom: Date | null;
+    dateTo: Date | null;
+  };
+  /** 排序设置 */
+  sort: {
+    field: 'id' | 'modality' | 'imageCount' | 'lastModified';
+    order: 'asc' | 'desc';
+  };
+  /** 搜索关键词 */
+  searchQuery: string;
+  /** 分页设置 */
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    total: number;
+  };
+  /** 扫描状态 */
+  scanning: boolean;
+  /** 扫描进度 */
+  scanProgress: number;
+  /** 最后扫描时间 */
+  lastScanTime: Date | null;
+}
+
+/**
  * 创建病例标注请求
  */
 export interface CreateCaseAnnotationRequest {

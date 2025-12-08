@@ -45,6 +45,28 @@ interface CaseStore extends CaseState {
   /** 搜索病例 */
   searchCases: (query: CaseAnnotationQueryParams) => Promise<CaseInfo[]>;
 
+  // ===== 导入导出操作 =====
+
+  /** 导出单个病例标注 */
+  exportCaseAnnotation: (casePath: string) => Promise<string>;
+
+  /** 批量导出病例标注 */
+  exportCasesJSON: (casePaths?: string[], query?: CaseAnnotationQueryParams) => Promise<string>;
+
+  /** 导入病例标注 */
+  importCasesJSON: (jsonData: string, rootPath?: string) => Promise<{ imported: number; skipped: number }>;
+
+  // ===== 统计和备份操作 =====
+
+  /** 获取统计信息 */
+  getCaseStats: (rootPath?: string) => Promise<any>;
+
+  /** 创建备份 */
+  createBackup: (rootPath?: string) => Promise<string>;
+
+  /** 从备份恢复 */
+  restoreBackup: (backupFile: string, rootPath?: string) => Promise<{ restored: number; skipped: number }>;
+
   /** 清除错误 */
   clearError: () => void;
 }
@@ -303,6 +325,148 @@ export const useCaseStore = create<CaseStore>()(
           set((state) => {
             state.isLoading = false;
             state.error = error instanceof Error ? error.message : '搜索病例失败';
+          });
+          throw error;
+        }
+      },
+
+      // ===== 导入导出操作 =====
+
+      exportCaseAnnotation: async (casePath: string): Promise<string> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const jsonData = await (window as any).electronAPI!.exportCaseAnnotation(casePath);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return jsonData;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '导出病例标注失败';
+          });
+          throw error;
+        }
+      },
+
+      exportCasesJSON: async (casePaths?: string[], query?: CaseAnnotationQueryParams): Promise<string> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const jsonData = await (window as any).electronAPI!.exportCasesJSON(casePaths, query);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return jsonData;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '批量导出失败';
+          });
+          throw error;
+        }
+      },
+
+      importCasesJSON: async (jsonData: string, rootPath?: string): Promise<{ imported: number; skipped: number }> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const result = await (window as any).electronAPI!.importCasesJSON(jsonData, rootPath);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return result;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '导入失败';
+          });
+          throw error;
+        }
+      },
+
+      // ===== 统计和备份操作 =====
+
+      getCaseStats: async (rootPath?: string): Promise<any> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const stats = await (window as any).electronAPI!.getCaseStats(rootPath);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return stats;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '获取统计信息失败';
+          });
+          throw error;
+        }
+      },
+
+      createBackup: async (rootPath?: string): Promise<string> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const backupFile = await (window as any).electronAPI!.createBackup(rootPath);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return backupFile;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '创建备份失败';
+          });
+          throw error;
+        }
+      },
+
+      restoreBackup: async (backupFile: string, rootPath?: string): Promise<{ restored: number; skipped: number }> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          const result = await (window as any).electronAPI!.restoreBackup(backupFile, rootPath);
+
+          set((state) => {
+            state.isLoading = false;
+          });
+
+          return result;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '恢复备份失败';
           });
           throw error;
         }

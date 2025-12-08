@@ -48,6 +48,8 @@ beforeAll(() => {
     updateCaseAnnotation: vi.fn().mockResolvedValue({}),
     deleteCaseAnnotation: vi.fn().mockResolvedValue(undefined),
     scanCases: vi.fn().mockResolvedValue([]),
+    scanCasesWithOptions: vi.fn().mockResolvedValue({ cases: [], total: 0, page: 1, pageSize: 20, hasMore: false, scanTime: 0 }),
+    cancelScan: vi.fn().mockResolvedValue(undefined),
     searchCaseAnnotations: vi.fn().mockResolvedValue([]),
     batchUpdateCaseAnnotations: vi.fn().mockResolvedValue(undefined),
     createConfig: vi.fn().mockResolvedValue({}),
