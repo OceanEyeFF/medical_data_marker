@@ -178,7 +178,19 @@ function MainLayout() {
 
     try {
       setError(null);
+
+      // 构建完整的病例路径 (第三级文件夹作为病例)
+      // 注意: 在渲染进程中使用字符串拼接，避免Node.js path模块
+      const casePath = `${workDir}/${modality.modalityType}/${dirId}`;
+
+      // ✨ 阶段3.3: 连接病例导航与病例标注
+      // 1. 加载DICOM序列到查看器
       await DicomWorkflow.loadDicomDirectory(workDir, modality.modalityType, dirId);
+
+      // 2. 更新病例标注状态 - 告诉右侧面板当前选择的是哪个病例
+      await useCaseStore.getState().selectCase(casePath);
+
+      console.log('[MainLayout] 已选择病例:', casePath);
     } catch (error) {
       console.error('加载DICOM失败:', error);
     }
