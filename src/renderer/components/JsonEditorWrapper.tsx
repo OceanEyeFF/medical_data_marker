@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
-import JSONEditor, { type JSONEditorOptions } from '@json-editor/json-editor';
+import { JSONEditor, type JSONEditorOptions } from '@json-editor/json-editor';
 import type { FormValidationError } from '../../types/textAnnotation';
 
 export interface JsonEditorWrapperProps {
