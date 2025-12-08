@@ -27,6 +27,12 @@ interface CaseStore extends CaseState {
   /** 创建病例标注 */
   createCaseAnnotation: (request: CreateCaseAnnotationRequest) => Promise<PatientCaseAnnotation>;
 
+  /** 保存病例标注（创建或更新） */
+  saveCaseAnnotation: (casePath: string, annotation: PatientCaseAnnotation) => Promise<PatientCaseAnnotation>;
+
+  /** 加载病例标注 */
+  loadCaseAnnotation: (casePath: string) => Promise<PatientCaseAnnotation | null>;
+
   /** 更新病例标注 */
   updateCaseAnnotation: (casePath: string, updates: Partial<UpdateCaseAnnotationRequest>) => Promise<PatientCaseAnnotation>;
 
@@ -102,6 +108,65 @@ export const useCaseStore = create<CaseStore>()(
             state.error = error instanceof Error ? error.message : '选择病例失败';
           });
           throw error;
+        }
+      },
+
+      saveCaseAnnotation: async (casePath: string, annotation: PatientCaseAnnotation): Promise<PatientCaseAnnotation> => {
+        try {
+          set((state) => {
+            state.isLoading = true;
+            state.error = null;
+          });
+
+          // 检查是否已存在标注
+          const existingAnnotation = await get().getCaseAnnotation(casePath);
+
+          let savedAnnotation: PatientCaseAnnotation;
+
+          if (existingAnnotation) {
+            // 更新现有标注
+            savedAnnotation = await window.electronAPI!.updateCaseAnnotation(casePath, annotation);
+          } else {
+            // 创建新标注
+            const request: CreateCaseAnnotationRequest = {
+              path: casePath,
+              findings: annotation.findings,
+              diagnosis: annotation.diagnosis,
+              extra_info: annotation.extra_info,
+              high_value_images: annotation.high_value_images,
+              content: annotation.content,
+              annotatedBy: annotation.annotatedBy
+            };
+            savedAnnotation = await window.electronAPI!.createCaseAnnotation(casePath, request);
+          }
+
+          // 更新本地状态
+          set((state) => {
+            const caseIndex = state.cases.findIndex(c => c.path === casePath);
+            if (caseIndex !== -1) {
+              state.cases[caseIndex].hasAnnotation = true;
+            }
+            state.currentCaseAnnotation = savedAnnotation;
+            state.isLoading = false;
+          });
+
+          return savedAnnotation;
+        } catch (error) {
+          set((state) => {
+            state.isLoading = false;
+            state.error = error instanceof Error ? error.message : '保存病例标注失败';
+          });
+          throw error;
+        }
+      },
+
+      loadCaseAnnotation: async (casePath: string): Promise<PatientCaseAnnotation | null> => {
+        try {
+          const annotation = await get().getCaseAnnotation(casePath);
+          return annotation;
+        } catch (error) {
+          console.error('加载病例标注失败:', error);
+          return null;
         }
       },
 

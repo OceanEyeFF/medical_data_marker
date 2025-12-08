@@ -14,6 +14,9 @@ import type {
 } from '../../types/textAnnotation';
 
 interface ConfigStore extends ConfigState {
+  /** 当前选中的配置 */
+  currentConfig: AnnotationConfig | null;
+
   // ===== 配置CRUD操作 =====
 
   /** 创建配置 */
@@ -55,6 +58,12 @@ export const useConfigStore = create<ConfigStore>()(
   subscribeWithSelector(
     immer((set, get) => ({
       ...initialState,
+
+      // 当前选中的配置
+      get currentConfig() {
+        const { configs, selectedConfigId } = get();
+        return configs.find(c => c.id === selectedConfigId) || null;
+      },
 
       // ===== 配置CRUD操作 =====
 

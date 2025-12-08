@@ -19,8 +19,9 @@ import FileBrowser from './FileBrowser';
 import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
-import AnnotationForm from './AnnotationForm';
+import CaseAnnotationForm from './CaseAnnotationForm';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
+import { useCaseStore } from '../stores/caseStore';
 import { useConfigStore } from '../stores/configStore';
 import { useAnnotationStore } from '../stores/annotationStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
@@ -63,6 +64,9 @@ function MainLayout() {
     setCurrentImageIndex,
     setError
   } = useDicomStore();
+
+  // ✨ 阶段3.2: 病例标注状态管理
+  const { cases, selectedCasePath, currentCaseAnnotation } = useCaseStore();
 
   // ✨ 阶段3.2: 标注系统初始化 - 加载配置和标注数据
   const { loadConfigs, configs, selectConfig } = useConfigStore();
@@ -461,25 +465,23 @@ function MainLayout() {
           )}
         </div>
 
-        {/* ✨ 阶段3.2: 标注表单集成 - 右侧标注面板 */}
-        <aside className="right-panel w-80 bg-gray-50 border-l border-gray-200 flex flex-col">
+        {/* ✨ 阶段3.2: 病例标注表单集成 - 右侧标注面板 */}
+        <aside className="right-panel w-96 bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
-            <h2 className="text-lg font-semibold text-gray-800">标注面板</h2>
-            {currentImage?.filePath && (
-              <p className="text-xs text-gray-500 mt-1 truncate" title={currentImage.filePath}>
-                当前图像: {currentImage.filePath.split('/').pop()}
+            <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
+            {selectedCasePath && (
+              <p className="text-xs text-gray-500 mt-1 truncate" title={selectedCasePath}>
+                {selectedCasePath.split('/').pop()}
               </p>
             )}
           </div>
-          <div className="panel-content flex-1 overflow-hidden">
-            <AnnotationForm
-              imagePath={currentImage?.filePath || null}
-              height="calc(100vh - 180px)"
+          <div className="panel-content flex-1 overflow-hidden p-4">
+            <CaseAnnotationForm
+              casePath={selectedCasePath || undefined}
+              imageFiles={selectedSequence?.images.map(img => img.filePath.split('/').pop() || '') || []}
+              height="calc(100vh - 200px)"
               onSave={(data) => {
-                console.log('[MainLayout] 标注保存成功:', data);
-              }}
-              onCancel={() => {
-                console.log('[MainLayout] 标注操作已取消');
+                console.log('[MainLayout] 病例标注保存成功:', data);
               }}
             />
           </div>
