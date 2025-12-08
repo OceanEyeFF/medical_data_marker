@@ -4,8 +4,10 @@
  */
 
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
-import { JSONEditor, type JSONEditorOptions } from '@json-editor/json-editor';
+import { JSONEditor } from '@json-editor/json-editor';
+import { type JSONEditorOptions } from '@json-editor/json-editor';
 import type { FormValidationError } from '../../types/textAnnotation';
+import ErrorBoundary from './ErrorBoundary';
 
 export interface JsonEditorWrapperProps {
   /** JSON Schema定义 */
@@ -80,6 +82,7 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
     const containerRef = useRef<HTMLDivElement>(null);
     const editorRef = useRef<JSONEditor | null>(null);
     const previousValueRef = useRef<Record<string, any> | null>(null);
+    const isReadyRef = useRef<boolean>(false);
 
     // 默认配置
     const defaultOptions: JSONEditorOptions = {
@@ -123,11 +126,25 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
 
 
       enable: () => {
-        editorRef.current?.enable();
+        const editor = editorRef.current;
+        if (editor && isReadyRef.current) {
+          try {
+            editor.enable();
+          } catch (error) {
+            console.error('JSON Editor enable error:', error);
+          }
+        }
       },
 
       disable: () => {
-        editorRef.current?.disable();
+        const editor = editorRef.current;
+        if (editor && isReadyRef.current) {
+          try {
+            editor.disable();
+          } catch (error) {
+            console.error('JSON Editor disable error:', error);
+          }
+        }
       },
 
       destroy: () => {
@@ -189,22 +206,17 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
           }
         });
 
-        // 监听就绪事件
-        if (onReady) {
-          editor.on('ready', () => {
-            onReady(editor);
-          });
-        }
-
-        // 如果有就绪监听器，立即触发
-        setTimeout(() => {
-          if (onReady && editor) {
+        // 监听就绪事件 - 关键修复：只有ready事件触发后才设置为就绪状态
+        editor.on('ready', () => {
+          isReadyRef.current = true;
+          if (onReady) {
             onReady(editor);
           }
-        }, 0);
+        });
 
       } catch (error) {
         console.error('创建JSON Editor失败:', error);
+        isReadyRef.current = false;
       }
 
       // 清理函数
@@ -212,27 +224,35 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
         if (editorRef.current) {
           editorRef.current.destroy();
           editorRef.current = null;
+          isReadyRef.current = false;
         }
       };
     }, [schema, value]);
 
     // 处理禁用状态
     useEffect(() => {
-      if (editorRef.current) {
-        if (disabled) {
-          editorRef.current.disable();
-        } else {
-          editorRef.current.enable();
+      const editor = editorRef.current;
+      if (editor && isReadyRef.current) {
+        try {
+          if (disabled) {
+            editor.disable();
+          } else {
+            editor.enable();
+          }
+        } catch (error) {
+          console.error('JSON Editor enable/disable error:', error);
         }
       }
     }, [disabled]);
 
     return (
-      <div
-        ref={containerRef}
-        className={`json-editor-container ${className}`}
-        style={style}
-      />
+      <ErrorBoundary>
+        <div
+          ref={containerRef}
+          className={`json-editor-container ${className}`}
+          style={style}
+        />
+      </ErrorBoundary>
     );
   }
 );

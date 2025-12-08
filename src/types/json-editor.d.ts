@@ -26,7 +26,7 @@ declare module '@json-editor/json-editor' {
     params?: Record<string, any>;
   }
 
-  export default class JSONEditor {
+  export class JSONEditor {
     constructor(container: HTMLElement, options: JSONEditorOptions);
     setValue(value: Record<string, any>): void;
     getValue(): Record<string, any>;
