@@ -54,7 +54,11 @@
    ========================================================================== */
 
 .json-editor-container .je-header,
-.modern-json-editor .je-header {
+.modern-json-editor .je-header,
+.json-editor-container .je-header[class*="je-object"],
+.json-editor-container .je-header[class*="je-array"],
+.json-editor-container .je-header[class*="je-object__title"],
+.json-editor-container .je-header[class*="je-array__title"] {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   padding: 16px 20px;
@@ -63,10 +67,16 @@
   box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
   position: relative;
   overflow: hidden;
+  width: calc(100% + 48px);
+  left: -24px;
 }
 
 .json-editor-container .je-header::before,
-.modern-json-editor .je-header::before {
+.modern-json-editor .je-header::before,
+.json-editor-container .je-header[class*="je-object"]::before,
+.json-editor-container .je-header[class*="je-array"]::before,
+.json-editor-container .je-header[class*="je-object__title"]::before,
+.json-editor-container .je-header[class*="je-array__title"]::before {
   content: '';
   position: absolute;
   top: 0;
@@ -289,6 +299,23 @@
   background: white;
   border: 1px solid #e5e7eb;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* Object和Array容器的特殊样式 */
+.json-editor-container .je-object__container,
+.json-editor-container .je-array__container {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px 0;
+  position: relative;
+}
+
+.json-editor-container .je-object__container:hover,
+.json-editor-container .je-array__container:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
 }
 
 /* ==========================================================================
@@ -706,6 +733,213 @@
   outline: none;
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Object和Array内部的控件样式 */
+.json-editor-container .je-object__container input,
+.json-editor-container .je-object__container textarea,
+.json-editor-container .je-object__container select,
+.json-editor-container .je-array__container input,
+.json-editor-container .je-array__container textarea,
+.json-editor-container .je-array__container select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: all 0.3s ease;
+  color: #1f2937;
+  margin-top: 8px;
+}
+
+.json-editor-container .je-object__container input:focus,
+.json-editor-container .je-object__container textarea:focus,
+.json-editor-container .je-object__container select:focus,
+.json-editor-container .je-array__container input:focus,
+.json-editor-container .je-array__container textarea:focus,
+.json-editor-container .je-array__container select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* Object和Array内部的标签样式 */
+.json-editor-container .je-object__container label,
+.json-editor-container .je-array__container label {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  margin-bottom: 4px;
+  display: block;
+}
+
+.json-editor-container .je-object__container .je-switcher,
+.json-editor-container .je-array__container .je-switcher {
+  margin-top: 4px;
+}
+
+/* w-full类名的元素宽度修复 */
+.json-editor-container .w-full {
+  width: 100% !important;
+}
+
+/* JSON Editor自动生成的数据容器样式 */
+.json-editor-container [data-schemapath] {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+.json-editor-container [data-schemapath]:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+}
+
+/* flex布局容器修复 */
+.json-editor-container .flex {
+  display: flex;
+}
+
+.json-editor-container .flex-wrap {
+  flex-wrap: wrap;
+}
+
+.json-editor-container .flex-col {
+  flex-direction: column;
+}
+
+.json-editor-container .items-center {
+  align-items: center;
+}
+
+.json-editor-container .justify-between {
+  justify-content: space-between;
+}
+
+/* px-1类名的内边距修复 */
+.json-editor-container .px-1 {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+/* 嵌套容器的特殊处理 */
+.json-editor-container .je-object__container .je-object__container,
+.json-editor-container .je-array__container .je-array__container {
+  margin-left: 16px;
+  border-left: 3px solid #667eea;
+  padding-left: 12px;
+}
+
+/* b标签（字段名）的样式 */
+.json-editor-container b {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  display: inline-block;
+  margin-right: 8px;
+  min-width: 80px;
+}
+
+/* Tailwind实用类覆盖 */
+.json-editor-container .block {
+  display: block !important;
+}
+
+.json-editor-container .text-xs {
+  font-size: 12px !important;
+}
+
+.json-editor-container .text-sm {
+  font-size: 14px !important;
+}
+
+.json-editor-container .text-black {
+  color: #000 !important;
+}
+
+.json-editor-container .text-white {
+  color: #fff !important;
+}
+
+.json-editor-container .bg-white {
+  background-color: #fff !important;
+}
+
+.json-editor-container .bg-grey {
+  background-color: #9ca3af !important;
+}
+
+.json-editor-container .border-grey {
+  border-color: #9ca3af !important;
+}
+
+.json-editor-container .border {
+  border-width: 1px !important;
+}
+
+.json-editor-container .border-0 {
+  border-width: 0 !important;
+}
+
+.json-editor-container .rounded {
+  border-radius: 0.25rem !important;
+}
+
+.json-editor-container .leading-normal {
+  line-height: 1.5 !important;
+}
+
+/* mb类名的边距修复 */
+.json-editor-container .mb-1 {
+  margin-bottom: 4px !important;
+}
+
+.json-editor-container .mb-3 {
+  margin-bottom: 12px !important;
+}
+
+.json-editor-container .mb-4 {
+  margin-bottom: 16px !important;
+}
+
+.json-editor-container .mb-6 {
+  margin-bottom: 24px !important;
+}
+
+/* p类名的内边距修复 */
+.json-editor-container .p-1 {
+  padding: 4px !important;
+}
+
+.json-editor-container .p-6 {
+  padding: 24px !important;
+}
+
+/* 特殊的位置和尺寸类 */
+.json-editor-container .relative {
+  position: relative !important;
+}
+
+.json-editor-container .absolute {
+  position: absolute !important;
+}
+
+.json-editor-container .inset-0 {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+}
+
+/* 隐藏元素的样式 */
+.json-editor-container [style*="display: none"] {
+  display: none !important;
 }
 
 /* 错误状态样式 */
