@@ -1,6 +1,6 @@
 /**
- * 医学检查类型模板库组件
- * 提供CT、MRI、X光、超声等医学检查类型的预设模板
+ * AI训练数据标注模板库组件
+ * 提供病灶检测、器官分割、疾病分类等AI训练场景的预设模板
  */
 
 import React, { useState } from 'react';
@@ -14,46 +14,113 @@ const TemplateLibrary: React.FC<TemplateLibraryProps> = ({
   onSelectTemplate,
   className = ''
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<string>('CT');
+  const [selectedCategory, setSelectedCategory] = useState<string>('病灶检测');
 
-  // 医学检查类型模板数据
+  // AI训练场景模板数据
   const templates = {
-    CT: [
-      { id: 'ct-chest', name: '胸部CT', description: '肺部检查、结节检测', icon: '🫁' },
-      { id: 'ct-abdomen', name: '腹部CT', description: '腹部器官检查', icon: '🫁' },
-      { id: 'ct-brain', name: '脑部CT', description: '脑部创伤、出血检查', icon: '🧠' }
+    病灶检测: [
+      {
+        id: 'nodule-detection',
+        name: '结节检测',
+        description: '肺部结节、肿块自动检测标注',
+        icon: '🎯',
+        tags: ['结节', '直径', '边缘', '密度', '位置']
+      },
+      {
+        id: 'mass-detection',
+        name: '肿块检测',
+        description: '肿瘤、肿块识别与分割',
+        icon: '🔬',
+        tags: ['肿块', '形态', '边界', '强化', '血供']
+      },
+      {
+        id: 'inflammation-detection',
+        name: '炎症检测',
+        description: '炎症区域识别与标注',
+        icon: '🔥',
+        tags: ['炎症', '范围', '密度', '渗出', '浸润']
+      }
     ],
-    MRI: [
-      { id: 'mri-brain', name: '脑部MRI', description: '脑肿瘤、神经检查', icon: '🧠' },
-      { id: 'mri-spine', name: '脊柱MRI', description: '椎间盘、脊髓检查', icon: '🦴' },
-      { id: 'mri-knee', name: '膝关节MRI', description: '软骨、韧带检查', icon: '🦴' }
+    器官分割: [
+      {
+        id: 'liver-segmentation',
+        name: '肝脏分割',
+        description: '肝脏及其分段自动分割',
+        icon: '🫀',
+        tags: ['肝脏', '分段', '体积', '密度', '血管']
+      },
+      {
+        id: 'heart-segmentation',
+        name: '心脏分割',
+        description: '心腔、心肌结构分割',
+        icon: '❤️',
+        tags: ['心腔', '心肌', '瓣膜', '功能', '运动']
+      },
+      {
+        id: 'kidney-segmentation',
+        name: '肾脏分割',
+        description: '肾脏及肾单位分割',
+        icon: '🫘',
+        tags: ['肾脏', '皮质', '髓质', '肾盂', '血管']
+      }
     ],
-    Xray: [
-      { id: 'xray-chest', name: '胸部X光', description: '肺部、心脏轮廓检查', icon: '🩻' },
-      { id: 'xray-bone', name: '骨骼X光', description: '骨折、关节检查', icon: '🦴' }
+    疾病分类: [
+      {
+        id: 'benign-malignant',
+        name: '良恶性分类',
+        description: '病灶良恶性智能分类',
+        icon: '🤖',
+        tags: ['良性', '恶性', '鉴别', '特征', '概率']
+      },
+      {
+        id: 'severity-grading',
+        name: '严重程度分级',
+        description: '疾病严重程度自动分级',
+        icon: '📊',
+        tags: ['轻度', '中度', '重度', '分级', '评分']
+      },
+      {
+        id: 'normal-abnormal',
+        name: '正常异常识别',
+        description: '正常与异常组织分类',
+        icon: '🔍',
+        tags: ['正常', '异常', '对照', '基线', '阈值']
+      }
     ],
-    Ultrasound: [
-      { id: 'us-heart', name: '超声心动', description: '心脏功能、心腔测量', icon: '💓' },
-      { id: 'us-abdomen', name: '腹部超声', description: '肝胆胰脾检查', icon: '💓' }
+    其他场景: [
+      {
+        id: 'multi-task-learning',
+        name: '多任务学习',
+        description: '同时进行检测+分割+分类',
+        icon: '🎭',
+        tags: ['检测', '分割', '分类', '联合', '综合']
+      },
+      {
+        id: 'temporal-analysis',
+        name: '时序分析',
+        description: '多时间点对比分析',
+        icon: '⏰',
+        tags: ['对比', '变化', '趋势', '进展', '随访']
+      }
     ]
   };
 
   // 分类对应的渐变色
   const categoryColors = {
-    CT: 'from-blue-500 to-cyan-500',
-    MRI: 'from-purple-500 to-pink-500',
-    Xray: 'from-emerald-500 to-teal-500',
-    Ultrasound: 'from-orange-500 to-red-500'
+    病灶检测: 'from-blue-500 to-cyan-500',
+    器官分割: 'from-emerald-500 to-teal-500',
+    疾病分类: 'from-purple-500 to-pink-500',
+    其他场景: 'from-orange-500 to-red-500'
   };
 
   return (
     <div className={`template-library bg-gradient-to-br from-slate-50 to-gray-100 rounded-xl p-6 ${className}`}>
       <div className="mb-6">
         <h3 className="text-xl font-bold text-gray-800 mb-2 flex items-center gap-2">
-          <span className="text-2xl">🏥</span>
-          医学检查模板库
+          <span className="text-2xl">🤖</span>
+          AI训练数据标注模板库
         </h3>
-        <p className="text-sm text-gray-600">选择适合的医学检查模板，快速开始配置</p>
+        <p className="text-sm text-gray-600">选择适合的AI训练场景模板，快速开始配置</p>
 
         {/* 分类选择器 */}
         <div className="flex flex-wrap gap-3 mt-4">
@@ -68,10 +135,10 @@ const TemplateLibrary: React.FC<TemplateLibraryProps> = ({
               }`}
             >
               <span className="mr-2">
-                {category === 'CT' && '🫁'}
-                {category === 'MRI' && '🧠'}
-                {category === 'Xray' && '🩻'}
-                {category === 'Ultrasound' && '💓'}
+                {category === '病灶检测' && '🎯'}
+                {category === '器官分割' && '🫀'}
+                {category === '疾病分类' && '🤖'}
+                {category === '其他场景' && '🎭'}
               </span>
               {category}
             </button>
@@ -102,9 +169,30 @@ const TemplateLibrary: React.FC<TemplateLibraryProps> = ({
               </div>
 
               {/* 描述 */}
-              <p className="text-sm text-gray-600 leading-relaxed group-hover:text-gray-700">
+              <p className="text-sm text-gray-600 leading-relaxed group-hover:text-gray-700 mb-3">
                 {template.description}
               </p>
+
+              {/* 标签展示 */}
+              {template.tags && (
+                <div className="mb-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {template.tags.slice(0, 4).map((tag, index) => (
+                      <span
+                        key={index}
+                        className="px-2 py-1 bg-gradient-to-r from-blue-50 to-purple-50 text-blue-600 text-xs rounded-md border border-blue-200/50"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {template.tags.length > 4 && (
+                      <span className="px-2 py-1 text-gray-500 text-xs">
+                        +{template.tags.length - 4}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* 选中指示器 */}
               <div className="mt-3 flex items-center gap-2">

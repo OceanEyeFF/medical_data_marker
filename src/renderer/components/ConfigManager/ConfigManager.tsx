@@ -70,7 +70,7 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
   // 保存配置
   const handleSaveConfig = async () => {
     if (!configName.trim()) {
-      alert('请输入配置名称');
+      alert('请输入模板名称');
       return;
     }
 
@@ -90,7 +90,7 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
 
     try {
       await createConfig(newConfig);
-      alert('配置保存成功');
+      alert('AI训练模板保存成功');
       // 重置表单
       setConfigName('');
       setConfigDescription('');
@@ -98,8 +98,8 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
       setSelectedTemplate(null);
       setActiveTab('configs');
     } catch (error) {
-      console.error('保存配置失败:', error);
-      alert('保存配置失败，请重试');
+      console.error('保存AI训练模板失败:', error);
+      alert('保存AI训练模板失败，请重试');
     }
   };
 
@@ -118,9 +118,9 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
             </div>
             <div>
               <h2 className="text-2xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-transparent">
-                配置管理中心
+                AI训练数据标注配置中心
               </h2>
-              <p className="text-sm text-gray-600 mt-1">管理医学检查模板和扩展字段配置</p>
+              <p className="text-sm text-gray-600 mt-1">管理AI训练数据标注模板和四字段配置</p>
             </div>
           </div>
         </div>
@@ -138,9 +138,9 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
             >
               <span className="flex items-center gap-2">
                 <span className="text-lg">
-                  {activeTab === 'templates' ? '📚' : '📖'}
+                  {activeTab === 'templates' ? '🎯' : '📖'}
                 </span>
-                模板库
+                AI训练模板库
               </span>
               {activeTab === 'templates' && (
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
@@ -158,7 +158,7 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
                 <span className="text-lg">
                   {activeTab === 'editor' ? '✏️' : '📝'}
                 </span>
-                Schema编辑器
+                四字段编辑器
               </span>
               {activeTab === 'editor' && (
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
@@ -176,7 +176,7 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
                 <span className="text-lg">
                   {activeTab === 'configs' ? '📋' : '📄'}
                 </span>
-                已有配置
+                已保存配置
                 <span className="ml-2 px-2 py-0.5 bg-gradient-to-r from-blue-400 to-purple-500 text-white text-xs rounded-full">
                   {configs.length}
                 </span>
@@ -202,30 +202,30 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
               <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200/50">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
                   <span className="text-xl">📋</span>
-                  基本信息
+                  模板基本信息
                 </h3>
                 <div className="grid grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-3">
-                      配置名称
+                      模板名称
                     </label>
                     <input
                       type="text"
                       value={configName}
                       onChange={(e) => setConfigName(e.target.value)}
-                      placeholder="输入配置名称"
+                      placeholder="例：肺部结节AI训练模板"
                       className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-3">
-                      描述
+                      应用场景
                     </label>
                     <input
                       type="text"
                       value={configDescription}
                       onChange={(e) => setConfigDescription(e.target.value)}
-                      placeholder="输入配置描述"
+                      placeholder="例：病灶检测-结节分类训练"
                       className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"
                     />
                   </div>
@@ -257,7 +257,7 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
                   onClick={handleSaveConfig}
                   className="px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 transform hover:scale-105"
                 >
-                  💾 保存配置
+                  💾 保存AI训练模板
                 </button>
               </div>
             </div>
@@ -268,8 +268,8 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
               {configs.length === 0 ? (
                 <div className="text-center py-16 bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50">
                   <div className="text-6xl mb-4">📭</div>
-                  <p className="text-lg font-semibold text-gray-600">暂无配置</p>
-                  <p className="text-sm text-gray-500 mt-2">请先从模板库选择模板或创建新配置</p>
+                  <p className="text-lg font-semibold text-gray-600">暂无AI训练模板</p>
+                  <p className="text-sm text-gray-500 mt-2">请先从模板库选择场景或创建新模板</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
