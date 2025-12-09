@@ -4,8 +4,7 @@ import * as fs from 'fs';
 import { registerIPCHandlers } from './ipc/index.js';
 import { annotationService } from './services/annotationService.js';
 
-// CommonJS compatibility for __dirname
-const __dirname = path.dirname(process.argv[1]);
+// Note: In CommonJS mode, __dirname is automatically provided by Node.js
 
 class Application {
   private mainWindow: BrowserWindow | null = null;
