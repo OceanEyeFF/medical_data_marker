@@ -76,20 +76,16 @@ function MainLayout() {
 
   // 组件加载时初始化标注相关数据
   useEffect(() => {
-    console.log('[MainLayout] 初始化标注系统...');
-
     const initializeAnnotationSystem = async () => {
       try {
         // 加载配置
         await loadConfigs();
-        console.log('[MainLayout] 配置加载完成');
 
         // 加载标注
         await loadAnnotations();
-        console.log('[MainLayout] 标注数据加载完成');
 
         // 自动选择第一个配置作为默认配置
-        const { configs, selectedConfigId, currentConfig } = useConfigStore.getState();
+        const { configs, currentConfig } = useConfigStore.getState();
         if (configs.length > 0 && !currentConfig) {
           // 优先选择默认配置，如果没有默认配置则选择第一个
           const defaultConfig = configs.find(c => c.isDefault);
@@ -97,7 +93,6 @@ function MainLayout() {
           selectConfig(configToSelect.id);
         }
       } catch (error) {
-        console.error('[MainLayout] 初始化标注系统失败:', error);
         setError(`初始化标注系统失败: ${error instanceof Error ? error.message : '未知错误'}`);
       }
     };
