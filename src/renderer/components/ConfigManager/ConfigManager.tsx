@@ -104,52 +104,92 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
   };
 
   return (
-    <div className={`config-manager ${className}`}>
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+    <div className={`config-manager bg-gradient-to-br from-slate-50 to-gray-100 rounded-2xl shadow-xl shadow-blue-500/10 border border-gray-200/50 overflow-hidden ${className}`}>
+      {/* 装饰性背景元素 */}
+      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-blue-500/10 to-purple-500/5 rounded-full blur-2xl"></div>
+      <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-cyan-500/10 to-blue-500/5 rounded-full blur-xl"></div>
+
+      <div className="relative z-10">
         {/* 标题栏 */}
-        <div className="border-b border-gray-200 px-6 py-4">
-          <h2 className="text-xl font-bold text-gray-800">配置管理</h2>
-          <p className="text-sm text-gray-600 mt-1">管理医学检查模板和扩展字段配置</p>
+        <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200/50 px-8 py-6">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
+              <span className="text-white text-xl">⚙️</span>
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-transparent">
+                配置管理中心
+              </h2>
+              <p className="text-sm text-gray-600 mt-1">管理医学检查模板和扩展字段配置</p>
+            </div>
+          </div>
         </div>
 
         {/* 标签导航 */}
-        <div className="border-b border-gray-200">
-          <nav className="flex space-x-8 px-6">
+        <div className="bg-white/60 backdrop-blur-sm border-b border-gray-200/50">
+          <nav className="flex space-x-1 px-6">
             <button
               onClick={() => setActiveTab('templates')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm ${
+              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
                 activeTab === 'templates'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
               }`}
             >
-              模板库
+              <span className="flex items-center gap-2">
+                <span className="text-lg">
+                  {activeTab === 'templates' ? '📚' : '📖'}
+                </span>
+                模板库
+              </span>
+              {activeTab === 'templates' && (
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+              )}
             </button>
             <button
               onClick={() => setActiveTab('editor')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm ${
+              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
                 activeTab === 'editor'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
               }`}
             >
-              Schema编辑器
+              <span className="flex items-center gap-2">
+                <span className="text-lg">
+                  {activeTab === 'editor' ? '✏️' : '📝'}
+                </span>
+                Schema编辑器
+              </span>
+              {activeTab === 'editor' && (
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+              )}
             </button>
             <button
               onClick={() => setActiveTab('configs')}
-              className={`py-4 px-2 border-b-2 font-medium text-sm ${
+              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
                 activeTab === 'configs'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
               }`}
             >
-              已有配置 ({configs.length})
+              <span className="flex items-center gap-2">
+                <span className="text-lg">
+                  {activeTab === 'configs' ? '📋' : '📄'}
+                </span>
+                已有配置
+                <span className="ml-2 px-2 py-0.5 bg-gradient-to-r from-blue-400 to-purple-500 text-white text-xs rounded-full">
+                  {configs.length}
+                </span>
+              </span>
+              {activeTab === 'configs' && (
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+              )}
             </button>
           </nav>
         </div>
 
         {/* 内容区域 */}
-        <div className="p-6">
+        <div className="p-8 bg-white/40 backdrop-blur-sm">
           {activeTab === 'templates' && (
             <TemplateLibrary
               onSelectTemplate={handleTemplateSelect}
@@ -157,43 +197,51 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
           )}
 
           {activeTab === 'editor' && (
-            <div className="space-y-6">
+            <div className="space-y-8">
               {/* 基本信息 */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    配置名称
-                  </label>
-                  <input
-                    type="text"
-                    value={configName}
-                    onChange={(e) => setConfigName(e.target.value)}
-                    placeholder="输入配置名称"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    描述
-                  </label>
-                  <input
-                    type="text"
-                    value={configDescription}
-                    onChange={(e) => setConfigDescription(e.target.value)}
-                    placeholder="输入配置描述"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
+              <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200/50">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                  <span className="text-xl">📋</span>
+                  基本信息
+                </h3>
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      配置名称
+                    </label>
+                    <input
+                      type="text"
+                      value={configName}
+                      onChange={(e) => setConfigName(e.target.value)}
+                      placeholder="输入配置名称"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      描述
+                    </label>
+                    <input
+                      type="text"
+                      value={configDescription}
+                      onChange={(e) => setConfigDescription(e.target.value)}
+                      placeholder="输入配置描述"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Schema编辑器 */}
-              <ExtensionSchemaEditor
-                initialSchema={extensionSchema}
-                onChange={handleSchemaChange}
-              />
+              <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200/50">
+                <ExtensionSchemaEditor
+                  initialSchema={extensionSchema}
+                  onChange={handleSchemaChange}
+                />
+              </div>
 
               {/* 操作按钮 */}
-              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+              <div className="flex justify-end space-x-4 pt-6 border-t border-gray-200/50">
                 <button
                   onClick={() => {
                     setConfigName('');
@@ -201,15 +249,15 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
                     setExtensionSchema({});
                     setSelectedTemplate(null);
                   }}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300"
+                  className="px-6 py-3 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 hover:shadow-md transition-all duration-300 transform hover:scale-105"
                 >
-                  重置
+                  🔄 重置
                 </button>
                 <button
                   onClick={handleSaveConfig}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-lg hover:bg-blue-600"
+                  className="px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 transform hover:scale-105"
                 >
-                  保存配置
+                  💾 保存配置
                 </button>
               </div>
             </div>
@@ -218,26 +266,51 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
           {activeTab === 'configs' && (
             <div className="space-y-4">
               {configs.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <p>暂无配置</p>
-                  <p className="text-sm mt-2">请先从模板库选择模板或创建新配置</p>
+                <div className="text-center py-16 bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50">
+                  <div className="text-6xl mb-4">📭</div>
+                  <p className="text-lg font-semibold text-gray-600">暂无配置</p>
+                  <p className="text-sm text-gray-500 mt-2">请先从模板库选择模板或创建新配置</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {configs.map((config) => (
                     <div
                       key={config.id}
                       onClick={() => selectConfig(config.id)}
-                      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                      className={`group p-6 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-105 hover:-translate-y-2 ${
                         currentConfig?.id === config.id
-                          ? 'border-blue-500 bg-blue-50'
-                          : 'border-gray-300 hover:border-blue-300 hover:bg-gray-50'
+                          ? 'bg-gradient-to-br from-blue-500/10 to-purple-500/10 border-2 border-blue-400 shadow-xl shadow-blue-500/20'
+                          : 'bg-white/80 backdrop-blur-sm border border-gray-200/50 hover:border-blue-300 hover:shadow-lg'
                       }`}
                     >
-                      <div className="font-medium text-gray-800">{config.name}</div>
-                      <div className="text-sm text-gray-600 mt-1">{config.description}</div>
-                      <div className="text-xs text-gray-500 mt-2">
-                        {new Date(config.updatedAt).toLocaleDateString()}
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl">
+                            {currentConfig?.id === config.id ? '✅' : '📄'}
+                          </span>
+                          <h4 className={`font-semibold transition-colors duration-300 ${
+                            currentConfig?.id === config.id ? 'text-blue-700' : 'text-gray-800 group-hover:text-blue-600'
+                          }`}>
+                            {config.name}
+                          </h4>
+                        </div>
+                        {currentConfig?.id === config.id && (
+                          <span className="px-2 py-1 bg-gradient-to-r from-blue-400 to-purple-500 text-white text-xs rounded-full">
+                            当前
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-600 mb-4 leading-relaxed">
+                        {config.description}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <span>📅</span>
+                          <span>{new Date(config.updatedAt).toLocaleDateString()}</span>
+                        </div>
+                        <div className="text-xs text-blue-500 group-hover:text-blue-600 transition-colors duration-300">
+                          点击选择 →
+                        </div>
                       </div>
                     </div>
                   ))}
