@@ -106,6 +106,18 @@ function MainLayout() {
     initializeAnnotationSystem();
   }, [loadConfigs, loadAnnotations, selectConfig, setError]);
 
+  // 监听配置管理窗口打开事件
+  useEffect(() => {
+    const handleOpenConfigManager = () => {
+      setShowConfigManager(true);
+    };
+
+    window.addEventListener('openConfigManager', handleOpenConfigManager);
+    return () => {
+      window.removeEventListener('openConfigManager', handleOpenConfigManager);
+    };
+  }, []);
+
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
     console.log('[DEBUG] imageIds 重新计算', {
