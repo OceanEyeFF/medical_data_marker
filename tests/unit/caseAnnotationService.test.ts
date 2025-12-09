@@ -34,6 +34,10 @@ describe('CaseAnnotationService', () => {
       const mockWriteFile = vi.mocked(fs.writeFile);
       const mockRename = vi.mocked(fs.rename);
 
+      // 模拟文件系统操作
+      mockWriteFile.mockResolvedValue(undefined);
+      mockRename.mockResolvedValue(undefined);
+
       const request = {
         path: testCasePath,
         findings: '右肺上叶可见一类圆形结节影',

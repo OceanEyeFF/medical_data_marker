@@ -1,12 +1,11 @@
 import { app, BrowserWindow, shell } from 'electron';
 import * as path from 'path';
-import { fileURLToPath } from 'url';
 import * as fs from 'fs';
 import { registerIPCHandlers } from './ipc/index.js';
 import { annotationService } from './services/annotationService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// CommonJS compatibility for __dirname
+const __dirname = path.dirname(process.argv[1]);
 
 class Application {
   private mainWindow: BrowserWindow | null = null;
@@ -71,7 +70,7 @@ class Application {
     });
 
     // 加载页面 - 动态检测开发/生产模式
-    const distIndexPath = path.join(__dirname, '../../dist/index.html');
+    const distIndexPath = path.join(__dirname, '../../dist/renderer/index.html');
 
     console.log('[DEBUG] Checking for:', distIndexPath);
     console.log('[DEBUG] File exists:', fs.existsSync(distIndexPath));

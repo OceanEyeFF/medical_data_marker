@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => {
     },
 
     build: {
-      outDir: '../../dist',
-      emptyOutDir: true,
+      outDir: '../../dist/renderer',
+      emptyOutDir: false,
       rollupOptions: {
         input: {
           main: resolve(__dirname, 'src/renderer/index.html')
