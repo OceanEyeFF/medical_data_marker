@@ -120,12 +120,6 @@ function MainLayout() {
 
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
-    console.log('[DEBUG] imageIds 重新计算', {
-      sequenceId: selectedSequence?.seriesUID,
-      imageCount: selectedSequence?.images?.length,
-      timestamp: new Date().toLocaleTimeString()
-    });
-
     if (!selectedSequence?.images?.length) {
       return [];
     }
@@ -138,7 +132,6 @@ function MainLayout() {
       }
 
       // 备用方案：如果没有imageId，使用文件名作为标识符
-      console.warn('图像缺少imageId:', image.filePath);
       return `unknown:${image.filePath}`;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

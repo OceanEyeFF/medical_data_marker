@@ -279,9 +279,6 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
                   const configId = e.target.value;
                   if (configId) {
                     selectConfig(configId);
-                    // 可选：显示切换成功提示
-                    const configName = configs.find(c => c.id === configId)?.name;
-                    console.log(`已切换到 ${configName} 模板`);
                   }
                 }}
                 className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"

@@ -71,34 +71,23 @@ function DicomViewer({
    * 使用 setImageIdIndex 实现帧级切换，避免重建渲染引擎
    */
   const switchToImage = React.useCallback(async (imageIndex: number) => {
-    console.time('[DicomViewer] 帧切换');
-
     // 直接使用viewportRef.current（已经是StackViewport实例）
     const viewport = viewportRef.current;
 
     // 检查viewport是否已初始化
     if (!viewport) {
-      console.warn('[DicomViewer] viewport未初始化，跳过帧切换');
-      console.timeEnd('[DicomViewer] 帧切换');
       return;
     }
 
     // 检查API是否可用
     if (typeof viewport.setImageIdIndex !== 'function') {
-      console.warn('[DicomViewer] setImageIdIndex API不可用，使用兜底方案');
-      console.timeEnd('[DicomViewer] 帧切换');
       return;
     }
 
     try {
       // 执行帧切换（内部有索引检查：相同索引直接返回）
       await viewport.setImageIdIndex(imageIndex);
-      console.timeEnd('[DicomViewer] 帧切换');
-      console.log(`✅ 帧切换完成: ${imageIndex} (当前图像数: ${imageIds?.length || 0})`);
     } catch (error) {
-      console.timeEnd('[DicomViewer] 帧切换');
-      console.error('[DicomViewer] 帧切换失败:', error);
-
       // 使用稳定的错误处理
       handleError(error instanceof Error ? error : new Error('帧切换失败'));
     }
@@ -256,7 +245,6 @@ function DicomViewer({
     if (viewportRef.current &&
         typeof currentIndex === 'number' &&
         initializedRef.current) {
-      console.log('[DicomViewer] 监听索引变化，准备切换到:', currentIndex);
       switchToImage(currentIndex);
     }
   }, [currentIndex, initializedRef.current, switchToImage]);
