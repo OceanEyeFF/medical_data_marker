@@ -14,9 +14,6 @@ import type {
 } from '../../types/textAnnotation';
 
 interface ConfigStore extends ConfigState {
-  /** 当前选中的配置 */
-  currentConfig: AnnotationConfig | null;
-
   // ===== 配置CRUD操作 =====
 
   /** 创建配置 */
@@ -47,6 +44,7 @@ interface ConfigStore extends ConfigState {
 const initialState: ConfigState = {
   configs: [],
   selectedConfigId: null,
+  currentConfig: null,
   isLoading: false,
   error: null,
 };
@@ -58,12 +56,6 @@ export const useConfigStore = create<ConfigStore>()(
   subscribeWithSelector(
     immer((set, get) => ({
       ...initialState,
-
-      // 当前选中的配置
-      get currentConfig() {
-        const { configs, selectedConfigId } = get();
-        return configs.find(c => c.id === selectedConfigId) || null;
-      },
 
       // ===== 配置CRUD操作 =====
 
@@ -178,6 +170,10 @@ export const useConfigStore = create<ConfigStore>()(
 
           set((state) => {
             state.configs = configs;
+            // 加载配置后更新 currentConfig
+            state.currentConfig = state.selectedConfigId
+              ? configs.find(c => c.id === state.selectedConfigId) || null
+              : null;
             state.isLoading = false;
           });
         } catch (error) {
@@ -191,6 +187,8 @@ export const useConfigStore = create<ConfigStore>()(
       selectConfig: (id: string | null): void => {
         set((state) => {
           state.selectedConfigId = id;
+          // 同时更新 currentConfig
+          state.currentConfig = id ? state.configs.find(c => c.id === id) || null : null;
         });
       },
 
@@ -210,6 +208,7 @@ export const useConfigStore = create<ConfigStore>()(
               config.isDefault = config.id === id;
             });
             state.selectedConfigId = id;
+            state.currentConfig = state.configs.find(c => c.id === id) || null;
             state.isLoading = false;
           });
         } catch (error) {

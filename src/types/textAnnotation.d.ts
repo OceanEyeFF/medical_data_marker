@@ -465,6 +465,7 @@ export interface AnnotationState {
 export interface ConfigState {
   configs: AnnotationConfig[];
   selectedConfigId: string | null;
+  currentConfig: AnnotationConfig | null;
   isLoading: boolean;
   error: string | null;
 }

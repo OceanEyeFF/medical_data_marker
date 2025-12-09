@@ -89,13 +89,12 @@ function MainLayout() {
         console.log('[MainLayout] 标注数据加载完成');
 
         // 自动选择第一个配置作为默认配置
-        const { configs, selectedConfigId } = useConfigStore.getState();
-        if (configs.length > 0 && !selectedConfigId) {
+        const { configs, selectedConfigId, currentConfig } = useConfigStore.getState();
+        if (configs.length > 0 && !currentConfig) {
           // 优先选择默认配置，如果没有默认配置则选择第一个
           const defaultConfig = configs.find(c => c.isDefault);
           const configToSelect = defaultConfig || configs[0];
           selectConfig(configToSelect.id);
-          console.log('[MainLayout] 已自动选择配置:', configToSelect.name);
         }
       } catch (error) {
         console.error('[MainLayout] 初始化标注系统失败:', error);
