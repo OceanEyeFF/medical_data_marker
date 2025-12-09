@@ -91,12 +91,22 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
       show_errors: 'interaction',
       disable_edit_json: true,
       disable_properties: false,
-      disable_collapse: true,
+      disable_collapse: false, // 启用折叠功能，配合新样式
       prompt_before_delete: true,
       use_default_values: true,
       required_by_default: false,
       compact: false,
       display_required_only: false,
+      // 新增样式优化选项
+      object_layout: 'normal',
+      table_layout: false,
+      enum_names: [],
+      // 自定义CSS类
+      custom_validators: [],
+      // 国际化
+      language: 'zh',
+      // 错误显示优化
+      show_opt_in: false,
       ...options,
     };
 
@@ -249,7 +259,7 @@ const JsonEditorWrapper = forwardRef<JsonEditorWrapperRef, JsonEditorWrapperProp
       <ErrorBoundary>
         <div
           ref={containerRef}
-          className={`json-editor-container ${className}`}
+          className={`json-editor-container modern-json-editor ${className}`}
           style={style}
         />
       </ErrorBoundary>
