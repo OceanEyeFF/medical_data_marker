@@ -37,6 +37,9 @@ function MainLayout() {
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
   const [showConfigManager, setShowConfigManager] = useState(false);
 
+  // ✨ 左侧栏隐藏/显示功能
+  const [isLeftPanelVisible, setIsLeftPanelVisible] = useState(true);
+
   // @deprecated 阶段4: 本地文件模式已禁用，保留代码以便将来恢复
   const [activeTab, setActiveTab] = useState<'directory' | 'local'>('local');
   const [selectedLocalFile, setSelectedLocalFile] = useState<SelectedFile & { imageId?: string } | null>(null);
@@ -320,7 +323,12 @@ function MainLayout() {
       {/* 主要内容区域 */}
       <div className="content-area flex-1 flex overflow-hidden">
         {/* 左侧文件浏览器/选择器 */}
-        <div className="left-panel w-80 bg-white border-r border-gray-200 flex flex-col">
+        <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
+                         transition-all duration-300 ease-in-out overflow-hidden
+                         ${isLeftPanelVisible ? 'w-80' : 'w-0'}`}>
+          {/* 左侧栏内容包装 - 使用transform实现平滑隐藏 */}
+          <div className={`flex flex-col h-full transition-transform duration-300 ease-in-out
+                           ${isLeftPanelVisible ? 'translate-x-0' : '-translate-x-full'}`}>
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -400,7 +408,23 @@ function MainLayout() {
               />
             )}
           </div>
+          </div> {/* 左侧栏内容包装结束 */}
         </div>
+
+        {/* 左侧栏切换按钮 */}
+        <button
+          className={`fixed left-0 top-1/2 transform -translate-y-1/2 z-50
+                     bg-blue-500 hover:bg-blue-600 text-white rounded-r-lg
+                     px-3 py-6 shadow-lg transition-all duration-300 ease-in-out
+                     ${isLeftPanelVisible ? 'translate-x-[280px]' : 'translate-x-0'}`}
+          onClick={() => setIsLeftPanelVisible(!isLeftPanelVisible)}
+          title={isLeftPanelVisible ? '收起左侧栏' : '展开左侧栏'}
+        >
+          <span className={`transform transition-transform duration-300 inline-block
+                           ${isLeftPanelVisible ? 'rotate-0' : 'rotate-180'}`}>
+            ◀
+          </span>
+        </button>
 
         {/* ✨ 阶段4: 布局优化 - 中央查看器区域 (动态高度) */}
         <div className="center-panel flex-1 flex flex-col bg-gray-800">

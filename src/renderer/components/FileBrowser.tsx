@@ -17,6 +17,14 @@ interface FileBrowserProps {
   setManualPath?: (path: string) => void;
 }
 
+// 文件名截断工具函数 - 30字符限制
+const MAX_FILE_NAME_LENGTH = 30;
+
+const truncateFileName = (name: string): string => {
+  if (!name || name.length <= MAX_FILE_NAME_LENGTH) return name;
+  return name.substring(0, 27) + '...';
+};
+
 function FileBrowser({
   workDir,
   onSelectDirectory,
@@ -39,6 +47,10 @@ function FileBrowser({
 
   const isElectronReady = useElectronAPI();
   const modalityListRef = useRef<HTMLDivElement>(null);
+
+  // ✨ 标注文件检测状态
+  const [annotationStatus, setAnnotationStatus] = useState<{[key: string]: boolean}>({});
+  const [isDetectingAnnotations, setIsDetectingAnnotations] = useState(false);
 
   const handleScanDirectory = async () => {
     if (!workDir) {
@@ -76,6 +88,48 @@ function FileBrowser({
     setSelectedModality(modality);
     onSelectDirectory(modality, dirId);
   };
+
+  // ✨ 标注文件检测函数
+  const detectAnnotations = useCallback(async () => {
+    if (!workDir || modalityDirectories.length === 0) return;
+
+    setIsDetectingAnnotations(true);
+    const statusMap: {[key: string]: boolean} = {};
+
+    try {
+      // 并行检测所有病例的annotation.json
+      const detectionPromises = modalityDirectories.map(async (modality) => {
+        const promises = modality.dirIds.map(async (dirId) => {
+          const casePath = `${workDir}/${modality.modalityType}/${dirId}`;
+          try {
+            const annotation = await window.electronAPI.getCaseAnnotation(casePath);
+            return { dirId, hasAnnotation: !!annotation };
+          } catch {
+            return { dirId, hasAnnotation: false };
+          }
+        });
+
+        const results = await Promise.all(promises);
+        results.forEach(({ dirId, hasAnnotation }) => {
+          statusMap[`${modality.modalityType}/${dirId}`] = hasAnnotation;
+        });
+      });
+
+      await Promise.all(detectionPromises);
+      setAnnotationStatus(statusMap);
+    } catch (error) {
+      console.error('检测标注文件失败:', error);
+    } finally {
+      setIsDetectingAnnotations(false);
+    }
+  }, [workDir, modalityDirectories]);
+
+  // 自动检测标注（当扫描完成且有目录数据时）
+  useEffect(() => {
+    if (modalityDirectories.length > 0 && workDir) {
+      detectAnnotations();
+    }
+  }, [modalityDirectories, workDir, detectAnnotations]);
 
   return (
     <div className="file-browser w-80 bg-white border-r border-gray-200 flex flex-col h-full">
@@ -131,7 +185,7 @@ function FileBrowser({
             title={workDir}
           >
             <span className="mr-1">📁</span>
-            {workDir}
+            {truncateFileName(workDir)}
           </div>
         ) : (
           <div className="text-xs text-gray-400 italic">
@@ -143,17 +197,32 @@ function FileBrowser({
       {/* 浏览器头部 - 固定区块 */}
       <div className="browser-header p-4 border-b border-gray-200 flex-shrink-0">
         <h2 className="text-lg font-semibold mb-3">文件浏览器</h2>
-        <button
-          onClick={handleScanDirectory}
-          disabled={loading || !workDir}
-          className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
-            loading || !workDir
-              ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              : 'bg-blue-500 text-white hover:bg-blue-600'
-          }`}
-        >
-          {loading ? '扫描中...' : '扫描目录'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handleScanDirectory}
+            disabled={loading || !workDir}
+            className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
+              loading || !workDir
+                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                : 'bg-blue-500 text-white hover:bg-blue-600'
+            }`}
+          >
+            {loading ? '扫描中...' : '扫描目录'}
+          </button>
+
+          <button
+            onClick={detectAnnotations}
+            disabled={isDetectingAnnotations || !workDir || modalityDirectories.length === 0}
+            className={`px-3 py-2 rounded-lg font-medium transition-colors ${
+              isDetectingAnnotations || !workDir || modalityDirectories.length === 0
+                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                : 'bg-green-500 text-white hover:bg-green-600'
+            }`}
+            title="检测所有病例的标注文件"
+          >
+            {isDetectingAnnotations ? '检测中...' : '✓'}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -191,6 +260,7 @@ function FileBrowser({
                 isSelected={selectedDirId !== null && modality.dirIds.includes(selectedDirId)}
                 selectedDirId={selectedDirId}
                 onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
+                annotationStatus={annotationStatus}
               />
             ))}
           </div>
@@ -205,13 +275,14 @@ interface ModalityItemProps {
   isSelected: boolean;
   onSelectDir: (dirId: string) => void;
   selectedDirId: string | null;
+  annotationStatus: {[key: string]: boolean};
 }
 
-function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId }: ModalityItemProps) {
+function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId, annotationStatus }: ModalityItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   // 普通子目录列表组件（完整显示所有目录）
-  const RegularDirList = ({ dirIds }: { dirIds: string[] }) => {
+  const RegularDirList = ({ dirIds, annotationStatus }: { dirIds: string[]; annotationStatus: {[key: string]: boolean} }) => {
     if (dirIds.length === 0) {
       return (
         <div className="text-sm text-gray-400 px-3 py-2 text-center">
@@ -243,7 +314,32 @@ function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId }: Moda
               >
                 <div className="flex items-center">
                   <span className="mr-2">{isCurrentDir ? '🔹' : '📁'}</span>
-                  <span className="flex-1 truncate">{dirId}</span>
+                  <span className="flex-1 truncate" title={dirId}>
+                    {truncateFileName(dirId)}
+                  </span>
+
+                  {/* 标注状态指示器 */}
+                  <div className="ml-2 flex items-center">
+                    {(() => {
+                      const caseKey = `${modality.modalityType}/${dirId}`;
+                      const hasAnnotation = annotationStatus[caseKey];
+
+                      if (hasAnnotation === undefined) {
+                        return null; // 未检测
+                      }
+
+                      return hasAnnotation ? (
+                        <span className="text-green-500" title="已标注">
+                          ✓
+                        </span>
+                      ) : (
+                        <span className="text-gray-300" title="未标注">
+                          ⚪
+                        </span>
+                      );
+                    })()}
+                  </div>
+
                   {isCurrentDir && (
                     <span className="ml-2 text-xs bg-blue-600 px-2 py-0.5 rounded">当前</span>
                   )}
@@ -267,7 +363,9 @@ function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId }: Moda
       >
         <div className="flex items-center justify-between">
           <div className="flex-1 min-w-0">
-            <div className="font-semibold text-gray-800 truncate">{modality.modalityName}</div>
+            <div className="font-semibold text-gray-800 truncate" title={modality.modalityName}>
+              {truncateFileName(modality.modalityName)}
+            </div>
             <div className="text-sm text-gray-500 mt-1">
               {modality.totalDirs} 个目录
               {selectedDirId && modality.dirIds.includes(selectedDirId) && (
@@ -292,7 +390,7 @@ function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId }: Moda
         }}
       >
         <div className="mt-2">
-          <RegularDirList dirIds={modality.dirIds} />
+          <RegularDirList dirIds={modality.dirIds} annotationStatus={annotationStatus} />
         </div>
       </div>
     </div>
