@@ -423,7 +423,8 @@ function MainLayout() {
         </button>
 
         {/* ✨ 阶段4: 布局优化 - 中央查看器区域 (动态高度) */}
-        <div className="center-panel flex-1 flex flex-col bg-gray-800">
+        {/* ✨ 阶段4.2: 宽度权重优化 - 中间面板获得更多空间 */}
+        <div className="center-panel flex-[2] flex flex-col bg-gray-800">
           {/* 查看器标题栏 */}
           <div className="panel-header bg-gray-900 border-b border-gray-700 px-4 py-3">
             <div className="flex items-center justify-between">
@@ -509,8 +510,8 @@ function MainLayout() {
         </div>
 
         {/* ✨ 阶段3.2: 病例标注表单集成 - 右侧标注面板 */}
-        {/* ✨ 阶段4.1: 响应式宽度优化 - 根据屏幕尺寸调整面板宽度 */}
-        <aside className="right-panel w-96 md:w-[500px] lg:w-[600px] bg-gray-50 border-l border-gray-200 flex flex-col">
+        {/* ✨ 阶段4.2: 宽度分配优化 - 让中间面板填充左侧释放空间 */}
+        <aside className="right-panel flex-1 max-w-[600px] min-w-[400px] bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
             {selectedCasePath && (
