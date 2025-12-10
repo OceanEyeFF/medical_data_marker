@@ -3,7 +3,7 @@
  * 用于浏览和选择DICOM目录结构
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDicomStore, ModalityDirectory } from '../stores/dicomStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 
@@ -30,14 +30,15 @@ function FileBrowser({
     modalityDirectories,
     loading,
     error,
+    selectedDirId,
     setModalityDirectories,
     setSelectedModality,
     setLoading,
     setError
   } = useDicomStore();
 
-  const [selectedModalityIndex, setSelectedModalityIndex] = useState<number | null>(null);
   const isElectronReady = useElectronAPI();
+  const modalityListRef = useRef<HTMLDivElement>(null);
 
   const handleScanDirectory = async () => {
     if (!workDir) {
@@ -72,15 +73,14 @@ function FileBrowser({
   };
 
   const handleSelectDir = (modality: ModalityDirectory, dirId: string, index: number) => {
-    setSelectedModalityIndex(index);
     setSelectedModality(modality);
     onSelectDirectory(modality, dirId);
   };
 
   return (
-    <div className="file-browser w-80 bg-white border-r border-gray-200 flex flex-col">
-      {/* 工作目录设置区域 */}
-      <div className="workdir-header p-4 border-b border-gray-200 bg-gray-50">
+    <div className="file-browser w-80 bg-white border-r border-gray-200 flex flex-col h-full">
+      {/* 工作目录设置区域 - 固定区块 */}
+      <div className="workdir-header p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
         <div className="flex items-center gap-2 mb-2">
           <span className="text-sm font-semibold text-gray-700">工作目录</span>
 
@@ -140,8 +140,8 @@ function FileBrowser({
         )}
       </div>
 
-      {/* 浏览器头部 */}
-      <div className="browser-header p-4 border-b border-gray-200">
+      {/* 浏览器头部 - 固定区块 */}
+      <div className="browser-header p-4 border-b border-gray-200 flex-shrink-0">
         <h2 className="text-lg font-semibold mb-3">文件浏览器</h2>
         <button
           onClick={handleScanDirectory}
@@ -162,9 +162,11 @@ function FileBrowser({
         </div>
       )}
 
-      <div className="modality-list flex-1 overflow-y-auto p-4">
+      {/* 模态目录列表 - 完整显示所有内容 */}
+      <div className="modality-list flex-1 overflow-y-auto relative" ref={modalityListRef}>
+
         {!workDir ? (
-          <div className="text-center text-gray-400 mt-8">
+          <div className="text-center text-gray-400 mt-8 p-4">
             <div className="text-4xl mb-4">📂</div>
             <p className="text-sm mb-4">请先设置工作目录</p>
             <button
@@ -177,18 +179,21 @@ function FileBrowser({
             </button>
           </div>
         ) : modalityDirectories.length === 0 && !loading ? (
-          <div className="text-center text-gray-500 mt-8">
+          <div className="text-center text-gray-500 mt-8 p-4">
             请点击"扫描目录"开始扫描
           </div>
         ) : (
-          modalityDirectories.map((modality, index) => (
-            <ModalityItem
-              key={modality.modalityType}
-              modality={modality}
-              isSelected={selectedModalityIndex === index}
-              onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
-            />
-          ))
+          <div className="px-4 py-2 pt-0">
+            {modalityDirectories.map((modality, index) => (
+              <ModalityItem
+                key={modality.modalityType}
+                modality={modality}
+                isSelected={selectedDirId !== null && modality.dirIds.includes(selectedDirId)}
+                selectedDirId={selectedDirId}
+                onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>
@@ -199,57 +204,97 @@ interface ModalityItemProps {
   modality: ModalityDirectory;
   isSelected: boolean;
   onSelectDir: (dirId: string) => void;
+  selectedDirId: string | null;
 }
 
-function ModalityItem({ modality, isSelected, onSelectDir }: ModalityItemProps) {
+function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId }: ModalityItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  return (
-    <div className="modality-item mb-2">
-      <div
-        className={`p-3 rounded-lg border transition-all cursor-pointer ${
-          isSelected
-            ? 'bg-blue-100 border-blue-300'
-            : 'bg-white border-gray-200 hover:border-blue-200'
-        }`}
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="font-medium text-gray-800">{modality.modalityName}</div>
-            <div className="text-sm text-gray-500">
-              {modality.totalDirs} 个目录
-            </div>
-          </div>
-          <div className="text-gray-400">
-            {isExpanded ? '▼' : '▶'}
-          </div>
+  // 普通子目录列表组件（完整显示所有目录）
+  const RegularDirList = ({ dirIds }: { dirIds: string[] }) => {
+    if (dirIds.length === 0) {
+      return (
+        <div className="text-sm text-gray-400 px-3 py-2 text-center">
+          无子目录
         </div>
-      </div>
+      );
+    }
 
-      {isExpanded && (
-        <div className="dir-list mt-2 ml-4 space-y-1">
-          {modality.dirIds.length === 0 ? (
-            <div className="text-sm text-gray-400 px-3 py-2">无子目录</div>
-          ) : (
-            modality.dirIds.map((dirId) => (
+    return (
+      <div className="dir-list mt-2 ml-4">
+        <div className="text-xs text-gray-500 px-3 mb-1">
+          共 {dirIds.length} 个目录
+        </div>
+        <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+          {dirIds.map((dirId) => {
+            const isCurrentDir = selectedDirId === dirId;
+            return (
               <div
                 key={dirId}
-                className="dir-item px-3 py-2 text-sm bg-gray-50 hover:bg-blue-50 rounded-lg cursor-pointer transition-colors"
+                className={`dir-item px-3 py-2 text-sm cursor-pointer transition-all ${
+                  isCurrentDir
+                    ? 'bg-blue-500 text-white shadow-md'
+                    : 'bg-white hover:bg-blue-50 text-gray-700 border-b border-gray-100 last:border-b-0'
+                }`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectDir(dirId);
                 }}
               >
                 <div className="flex items-center">
-                  <span className="mr-2">📁</span>
-                  <span className="text-gray-700">{dirId}</span>
+                  <span className="mr-2">{isCurrentDir ? '🔹' : '📁'}</span>
+                  <span className="flex-1 truncate">{dirId}</span>
+                  {isCurrentDir && (
+                    <span className="ml-2 text-xs bg-blue-600 px-2 py-0.5 rounded">当前</span>
+                  )}
                 </div>
               </div>
-            ))
-          )}
+            );
+          })}
         </div>
-      )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="modality-section mb-4" data-modality={modality.modalityType}>
+      {/* level2-header - 粘性定位 */}
+      <div
+        className={`level2-header sticky top-0 bg-white border-b-2 border-gray-200 px-4 py-3 cursor-pointer z-10 shadow-sm transition-all duration-200 ${
+          isExpanded ? 'bg-blue-50 border-blue-300' : 'hover:bg-gray-50'
+        }`}
+        onClick={() => setIsExpanded(!isExpanded)}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-gray-800 truncate">{modality.modalityName}</div>
+            <div className="text-sm text-gray-500 mt-1">
+              {modality.totalDirs} 个目录
+              {selectedDirId && modality.dirIds.includes(selectedDirId) && (
+                <span className="ml-2 text-blue-600 font-medium">• 当前工作目录已选中</span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-gray-400 transform transition-transform duration-200"
+                 style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}>
+              ▶
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* level3-container - max-height过渡动画 */}
+      <div
+        className="level3-container overflow-hidden transition-all duration-400 ease-in-out"
+        style={{
+          maxHeight: isExpanded ? '5000px' : '0'
+        }}
+      >
+        <div className="mt-2">
+          <RegularDirList dirIds={modality.dirIds} />
+        </div>
+      </div>
     </div>
   );
 }
