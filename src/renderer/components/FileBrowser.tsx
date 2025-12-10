@@ -132,7 +132,7 @@ function FileBrowser({
   }, [modalityDirectories, workDir, detectAnnotations]);
 
   return (
-    <div className="file-browser w-80 bg-white border-r border-gray-200 flex flex-col h-full">
+    <div className="file-browser flex-1 bg-white border-r border-gray-200 flex flex-col h-full">
       {/* 工作目录设置区域 - 固定区块 */}
       <div className="workdir-header p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
         <div className="flex items-center gap-2 mb-2">
