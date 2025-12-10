@@ -325,10 +325,7 @@ function MainLayout() {
         {/* 左侧文件浏览器/选择器 */}
         <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
                          transition-all duration-300 ease-in-out overflow-hidden
-                         ${isLeftPanelVisible ? 'w-80' : 'w-0'}`}>
-          {/* 左侧栏内容包装 - 使用transform实现平滑隐藏 */}
-          <div className={`flex flex-col h-full transition-transform duration-300 ease-in-out
-                           ${isLeftPanelVisible ? 'translate-x-0' : '-translate-x-full'}`}>
+                         ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}>
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -408,7 +405,6 @@ function MainLayout() {
               />
             )}
           </div>
-          </div> {/* 左侧栏内容包装结束 */}
         </div>
 
         {/* 左侧栏切换按钮 */}
