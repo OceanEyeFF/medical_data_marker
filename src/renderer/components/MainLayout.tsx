@@ -325,7 +325,10 @@ function MainLayout() {
         {/* 左侧文件浏览器/选择器 */}
         <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
                          transition-all duration-300 ease-in-out overflow-hidden
-                         ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}>
+                         ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}
+             data-left-panel-visible={isLeftPanelVisible}
+             style={{ outline: isLeftPanelVisible ? '2px solid red' : '2px solid blue' }}
+        >
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -413,7 +416,11 @@ function MainLayout() {
                      bg-blue-500 hover:bg-blue-600 text-white rounded-r-lg
                      px-3 py-6 shadow-lg transition-all duration-300 ease-in-out
                      ${isLeftPanelVisible ? 'translate-x-[280px]' : 'translate-x-0'}`}
-          onClick={() => setIsLeftPanelVisible(!isLeftPanelVisible)}
+          onClick={() => {
+            console.log('[MainLayout] 点击隐藏按钮, 当前状态:', isLeftPanelVisible);
+            setIsLeftPanelVisible(!isLeftPanelVisible);
+            console.log('[MainLayout] 状态将切换为:', !isLeftPanelVisible);
+          }}
           title={isLeftPanelVisible ? '收起左侧栏' : '展开左侧栏'}
         >
           <span className={`transform transition-transform duration-300 inline-block
