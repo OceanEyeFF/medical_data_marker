@@ -412,7 +412,7 @@ function MainLayout() {
           className={`fixed left-0 top-1/2 transform -translate-y-1/2 z-50
                      bg-blue-500 hover:bg-blue-600 text-white rounded-r-lg
                      px-3 py-6 shadow-lg transition-all duration-300 ease-in-out
-                     ${isLeftPanelVisible ? 'translate-x-[280px]' : 'translate-x-0'}`}
+                     ${isLeftPanelVisible ? 'translate-x-80' : 'translate-x-0'}`}
           onClick={() => setIsLeftPanelVisible(!isLeftPanelVisible)}
           title={isLeftPanelVisible ? '收起左侧栏' : '展开左侧栏'}
         >
