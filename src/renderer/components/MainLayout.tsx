@@ -445,7 +445,11 @@ function MainLayout() {
           </div>
 
           {/* 查看器主体 */}
-          <div className="panel-content flex-1 relative min-h-0 p-0">
+          <div className="panel-content flex-1 relative p-0" ref={(el) => {
+            if (el) {
+              console.log('[MainLayout] 🔍 查看器主体容器尺寸:', el.getBoundingClientRect());
+            }
+          }}>
             {cornerstoneError ? (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white">
                 <div className="text-center">
