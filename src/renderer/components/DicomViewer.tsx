@@ -1,19 +1,17 @@
 /**
- * DICOM查看器组件
- * 使用Cornerstone3D渲染DICOM图像
+ * DICOM查看器组件 - 重构版
+ * 使用DicomRenderer封装Cornerstone3D渲染逻辑
+ *
+ * 主要变更：
+ * - 移除所有Cornerstone3D渲染逻辑
+ * - 使用DicomRenderer类处理渲染
+ * - 保留所有UI渲染逻辑
+ * - 通过事件系统同步状态
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { RenderingEngine, Enums, cache } from '@cornerstonejs/core';
-import { ensureInitialization } from '../utils/cornerstoneInit';
-import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
-
-// 类型断言工具函数，避免TypeScript警告
-function assertIsDefined<T>(value: T, message?: string): asserts value is T {
-  if (value === undefined || value === null) {
-    throw new Error(message || 'Value must be defined');
-  }
-}
+import { Enums } from '@cornerstonejs/core';
+import { DicomRenderer, RendererCallbacks } from '../dicom';
 
 interface DicomViewerProps {
   imageIds?: string[];
@@ -23,7 +21,7 @@ interface DicomViewerProps {
   onIndexChange?: (index: number) => void;  // 索引变化回调
   viewportType?: Enums.ViewportType;
   onError?: (error: Error) => void;
-  // ✨ 阶段4: 布局优化 - 动态高度支持
+  // 布局优化 - 动态高度支持
   height?: string | number;     // 自定义高度，支持px或calc()
 }
 
@@ -35,15 +33,20 @@ function DicomViewer({
   onIndexChange,
   viewportType = Enums.ViewportType.STACK,
   onError,
-  // ✨ 阶段4: 布局优化 - 动态高度支持
+  // 布局优化 - 动态高度支持
   height
 }: DicomViewerProps) {
   const elementRef = useRef<HTMLDivElement>(null);
-  const renderingEngineRef = useRef<RenderingEngine | null>(null);
-  const viewportRef = useRef<any>(null);  // 用于存储viewport实例
-  const initializedRef = useRef(false);
+  const rendererRef = useRef<DicomRenderer | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [currentImageIndex, setCurrentImageIndex] = useState(currentIndex);
+  const [isInitializing, setIsInitializing] = useState(false);
+
+  // 确定要使用的图像ID列表
+  const displayImageIds = React.useMemo(() => {
+    return imageId ? [imageId] : (imageIds && imageIds.length > 0 ? imageIds : []);
+  }, [imageId, imageIds]);
 
   // 稳定的错误处理函数
   const handleError = React.useCallback((error: Error) => {
@@ -55,228 +58,106 @@ function DicomViewer({
     }
   }, [onError]);
 
-  // 确定要使用的图像ID列表
-  const displayImageIds = React.useMemo(() => {
-    if (imageId) {
-      return [imageId];
-    }
-    if (imageIds && imageIds.length > 0) {
-      return imageIds;
-    }
-    return [];
-  }, [imageId, imageIds]);
-
-  /**
-   * 切换到指定索引的图像
-   * 使用 setImageIdIndex 实现帧级切换，避免重建渲染引擎
-   */
-  const switchToImage = React.useCallback(async (imageIndex: number) => {
-    // 直接使用viewportRef.current（已经是StackViewport实例）
-    const viewport = viewportRef.current;
-
-    // 检查viewport是否已初始化
-    if (!viewport) {
-      return;
-    }
-
-    // 检查API是否可用
-    if (typeof viewport.setImageIdIndex !== 'function') {
-      return;
-    }
-
-    try {
-      // 执行帧切换（内部有索引检查：相同索引直接返回）
-      await viewport.setImageIdIndex(imageIndex);
-    } catch (error) {
-      // 使用稳定的错误处理
-      handleError(error instanceof Error ? error : new Error('帧切换失败'));
-    }
-  }, [handleError, imageIds?.length]);
-
+  // 初始化DicomRenderer
   useEffect(() => {
-    const initializeViewer = async () => {
-      // 🔍 调试：强制检查容器尺寸
-      if (elementRef.current) {
-        console.log('[DicomViewer] 🔍 [DEBUG] useEffect开始时容器尺寸:', elementRef.current.getBoundingClientRect());
-        console.log('[DicomViewer] 🔍 [DEBUG] 父容器尺寸:', elementRef.current.parentElement?.getBoundingClientRect());
+    // 防止重复初始化 - 多层检查
+    if (!elementRef.current || rendererRef.current || isInitializing) {
+      return;
+    }
+
+    setIsInitializing(true); // 标记为初始化中
+
+    // 创建DicomRenderer实例
+    const renderer = new DicomRenderer({
+      viewportId: 'CT_VOLUME',
+      viewportType,
+      element: elementRef.current,
+      onError: handleError,
+      onImageIndexChange: (index: number) => {
+        setCurrentImageIndex(index);
+        if (onIndexChange) {
+          onIndexChange(index);
+        }
+      },
+      onRenderComplete: () => {
+        setLoading(false);
       }
+    });
 
-      // 更严格的初始化检查
-      if (initializedRef.current === true || displayImageIds.length === 0 || !elementRef.current) {
-        return;
-      }
+    rendererRef.current = renderer;
 
-      initializedRef.current = true;
-      setRenderError(null);
-      setLoading(true);
-
+    // 初始化渲染器
+    const initRenderer = async () => {
       try {
-        console.log('[DicomViewer] 开始初始化渲染引擎...', {
-          imageCount: displayImageIds.length,
-          fileName: fileName || '未知文件',
-          sampleId: displayImageIds[0]
-        });
-
-        // 验证容器尺寸
-        const element = elementRef.current;
-        const rect = element.getBoundingClientRect();
-        console.log('[DicomViewer] 容器尺寸:', { width: rect.width, height: rect.height });
-        console.log('[DicomViewer] 传入的height prop:', height);
-        console.log('[DicomViewer] 父容器:', element.parentElement);
-        console.log('[DicomViewer] 父容器尺寸:', element.parentElement?.getBoundingClientRect());
-
-        if (rect.width < 100 || rect.height < 100) {
-          const errorMsg = `视口尺寸过小 (${Math.round(rect.width)}x${Math.round(rect.height)}像素)，无法渲染图像。最小需要 100x100 像素。`;
-          console.error('[DicomViewer]', errorMsg);
-          console.error('[DicomViewer] 容器样式:', window.getComputedStyle(element));
-          setRenderError(errorMsg);
-          setLoading(false);
-          return;
-        }
-
-        // 🚀 确保Cornerstone3D已初始化（简化后的调用）
-        console.log('[DicomViewer] 确保Cornerstone3D已初始化...');
-        await ensureInitialization();
-        console.log('[DicomViewer] Cornerstone3D初始化完成');
-
-        // 创建渲染引擎
-        const renderingEngineId = 'medicalViewerEngine';
-
-        // 记录渲染模式信息
-        try {
-          // 创建临时canvas来检查WebGL信息
-          const tempCanvas = document.createElement('canvas');
-          const gl = tempCanvas.getContext('webgl2') || tempCanvas.getContext('webgl');
-          if (gl) {
-            console.log('[DicomViewer] WebGL渲染模式信息:', {
-              renderer: gl.getParameter(gl.RENDERER),
-              vendor: gl.getParameter(gl.VENDOR),
-              version: gl.getParameter(gl.VERSION)
-            });
-          }
-        } catch (glError) {
-          console.warn('[DicomViewer] 无法获取WebGL信息:', glError);
-        }
-
-        renderingEngineRef.current = new RenderingEngine(renderingEngineId);
-
-        // 设置视窗
-        const viewportId = 'CT_VOLUME';
-        const viewportInput = {
-          viewportId,
-          type: viewportType,
-          element: elementRef.current,
-          defaultOptions: {
-            // 不设置固定方向，让它自动适应
-          },
-        };
-
-        // 使用 RenderingEngine.setViewports 批量设置
-        renderingEngineRef.current.setViewports([viewportInput]);
-
-        await new Promise(resolve => setTimeout(resolve, 50));
-
-        // 获取视窗实例
-        const viewport = renderingEngineRef.current.getViewport(viewportId);
-        assertIsDefined(viewport, 'Viewport must be defined');
-        viewportRef.current = viewport;  // 保存引用
-
-        // 类型断言：StackViewport 有 setStack 方法而 Viewport 没有
-        const stackViewport = viewport as any;
-
-        // 设置图像栈
-        console.log('[DicomViewer] 设置图像栈:', displayImageIds.length);
-        await stackViewport.setStack(displayImageIds);
-
-        // 渲染
-        console.log('[DicomViewer] 执行初始渲染...');
-        await renderingEngineRef.current.render();
-
-        console.log('[DicomViewer] 初始渲染完成');
-        setLoading(false);
-
-        // 🚀 阶段1修改：调用resize重新计算尺寸（响应式布局支持）
-        console.log('[DicomViewer] 调用resize重新计算尺寸');
-        console.log('[DicomViewer] resize前容器尺寸:', elementRef.current?.getBoundingClientRect());
-        if (renderingEngineRef.current) {
-          renderingEngineRef.current.resize(true, true);
-          console.log('[DicomViewer] resize后容器尺寸:', elementRef.current?.getBoundingClientRect());
-        }
-
-        // 🔍 调试：延时再次检查容器尺寸（给DOM时间更新）
-        setTimeout(() => {
-          const rect = elementRef.current?.getBoundingClientRect();
-          console.log('[DicomViewer] 延时100ms后容器尺寸:', rect);
-          if (renderingEngineRef.current && rect && rect.height > 0) {
-            console.log('[DicomViewer] 延时调用resize');
-            renderingEngineRef.current.resize(true, true);
-            console.log('[DicomViewer] 延时resize后尺寸:', elementRef.current?.getBoundingClientRect());
-          }
-        }, 100);
-
-        // 预加载图像到缓存（提高交互响应性）
-        for (let i = 0; i < displayImageIds.length; i++) {
-          const imageId = displayImageIds[i];
-          try {
-            const cached = cache.getImage(imageId);
-            if (!cached) {
-              // 每10张图像打印一次进度，减少日志频率
-              if (i % 10 === 0 || i === displayImageIds.length - 1) {
-                console.log(`[DicomViewer] 预加载图像进度: ${i + 1}/${displayImageIds.length} (${Math.round((i + 1) / displayImageIds.length * 100)}%)`);
-              }
-              await cornerstoneDICOMImageLoader.wadouri.loadImage(imageId);
-            }
-          } catch (preloadError) {
-            console.warn(`[DicomViewer] 预加载图像 ${imageId} 失败:`, preloadError);
-          }
-        }
-
-        console.log('[DicomViewer] 缓存预加载完成');
+        await renderer.initialize();
       } catch (error) {
-        handleError(error instanceof Error ? error : new Error('渲染失败'));
-        setLoading(false);
+        handleError(error instanceof Error ? error : new Error('初始化失败'));
+      } finally {
+        // 无论成功或失败，都要重置初始化标记
+        setIsInitializing(false);
       }
     };
 
-    initializeViewer();
+    initRenderer();
 
     // 清理函数
     return () => {
-      console.log('[DicomViewer] 清理渲染引擎...');
+      setIsInitializing(false);
 
-      // 销毁渲染引擎
-      if (renderingEngineRef.current) {
-        try {
-          console.log('[DicomViewer] 销毁渲染引擎:', renderingEngineRef.current?.id);
-          renderingEngineRef.current.destroy();
-          console.log('[DicomViewer] 渲染引擎已清理');
-        } catch (error) {
-          console.warn('[DicomViewer] 清理渲染引擎时出错:', error);
-          console.warn('[DicomViewer] 错误详情:', {
-            message: error instanceof Error ? error.message : String(error),
-            stack: error instanceof Error ? error.stack : 'No stack trace'
-          });
-        }
-        renderingEngineRef.current = null;
+      if (rendererRef.current) {
+        rendererRef.current.destroy();
+        rendererRef.current = null;
+      }
+    };
+  }, []); // 空依赖数组，只在组件挂载时执行一次
+
+  // 监听图像ID列表变化，更新渲染器
+  useEffect(() => {
+    const updateImages = async () => {
+      // 添加渲染器初始化状态检查
+      if (!rendererRef.current) {
+        return;
       }
 
-      // 重置初始化标记
-      initializedRef.current = false;
-    };
-  }, [displayImageIds, viewportType]);
+      if (displayImageIds.length === 0) {
+        return;
+      }
 
-  /**
-   * 监听 currentIndex 变化，触发帧切换
-   * 只有当 currentIndex 明确变化且 viewport 已初始化时才执行切换
-   */
+      try {
+        await rendererRef.current!.setImageIds(displayImageIds, currentImageIndex);
+        rendererRef.current!.render();
+      } catch (error) {
+        handleError(error instanceof Error ? error : new Error('更新图像失败'));
+      }
+    };
+
+    // 使用setTimeout延迟执行，避免竞态条件
+    const timeoutId = setTimeout(updateImages, 0);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, [displayImageIds, currentImageIndex]);
+
+  // 监听currentIndex变化，切换图像
   useEffect(() => {
-    // 条件检查：viewport已初始化、currentIndex是有效数字且渲染引擎已初始化
-    if (viewportRef.current &&
-        typeof currentIndex === 'number' &&
-        initializedRef.current) {
-      switchToImage(currentIndex);
+    if (!rendererRef.current) {
+      return;
     }
-  }, [currentIndex, initializedRef.current, switchToImage]);
+
+    const switchImage = async () => {
+      try {
+        await rendererRef.current!.setImageIndex(currentIndex);
+      } catch (error) {
+        handleError(error instanceof Error ? error : new Error('切换图像失败'));
+      }
+    };
+
+    // 只有当索引真正变化时才切换
+    if (currentImageIndex !== currentIndex) {
+      switchImage();
+    }
+  }, [currentIndex]);
 
   /**
    * 监听键盘快捷键
@@ -295,7 +176,6 @@ function DicomViewer({
       if (event.key === 'ArrowLeft') {
         event.preventDefault(); // 防止页面滚动
         if (onIndexChange && currentIndex > 0) {
-          console.log('[DicomViewer] 键盘快捷键：上一张');
           onIndexChange(currentIndex - 1);
         }
       }
@@ -304,7 +184,6 @@ function DicomViewer({
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         if (onIndexChange && imageIds && currentIndex < imageIds.length - 1) {
-          console.log('[DicomViewer] 键盘快捷键：下一张');
           onIndexChange(currentIndex + 1);
         }
       }
@@ -320,18 +199,17 @@ function DicomViewer({
   }, [currentIndex, imageIds, onIndexChange]); // 依赖数组
 
   /**
-   * 🚀 阶段1修改：监听窗口大小变化，自动调整渲染引擎
+   * 监听窗口大小变化，自动调整渲染引擎
    * 当窗口大小改变时，重新计算Canvas尺寸，确保渲染区域正确显示
    */
   useEffect(() => {
     const handleResize = () => {
-      if (renderingEngineRef.current && initializedRef.current) {
-        console.log('[DicomViewer] 窗口大小变化，重新计算尺寸');
-        renderingEngineRef.current.resize(true, false);
+      if (rendererRef.current) {
+        rendererRef.current.resize(true);
       }
     };
 
-    // 使用requestAnimationFrame和setTimeout确保在DOM更新后再调用
+    // 使用防抖处理，避免频繁调用
     const debouncedResize = () => {
       setTimeout(() => {
         handleResize();
@@ -343,7 +221,7 @@ function DicomViewer({
     return () => {
       window.removeEventListener('resize', debouncedResize);
     };
-  }, [initializedRef.current]);
+  }, []); // 空依赖数组，只在挂载时绑定一次
 
   return (
     <div className="relative h-full">
@@ -491,7 +369,7 @@ function DicomViewer({
       )}
 
       {/* 工具栏 */}
-      {displayImageIds.length > 0 && !renderError && (
+      {displayImageIds.length > 0 && !renderError && !loading && (
         <div className="absolute bottom-4 left-4 right-4 bg-white bg-opacity-90 p-2 rounded-lg shadow-lg z-10">
           <div className="flex items-center justify-between">
             <div className="flex space-x-2">
@@ -503,6 +381,29 @@ function DicomViewer({
               </button>
               <button className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200">
                 窗口调整
+              </button>
+              {/* WebGL测试按钮 - 用于验证上下文清理 */}
+              <button
+                className="px-3 py-1 text-sm bg-orange-100 text-orange-700 rounded hover:bg-orange-200"
+                onClick={() => {
+                  console.log('[DicomViewer] 手动触发WebGL上下文检查');
+                  // 手动检查WebGL上下文
+                  const canvasElements = document.querySelectorAll('canvas');
+                  console.log(`[DicomViewer] 当前Canvas元素数量: ${canvasElements.length}`);
+
+                  // 如果有全局测试函数，调用它
+                  if (typeof (window as any).checkWebGLContexts === 'function') {
+                    (window as any).checkWebGLContexts();
+                  }
+
+                  // 手动触发垃圾回收提示（如果支持）
+                  if ((window as any).gc) {
+                    (window as any).gc();
+                  }
+                }}
+                title="检查WebGL上下文状态"
+              >
+                WebGL检查
               </button>
             </div>
             <div className="text-sm text-gray-600">

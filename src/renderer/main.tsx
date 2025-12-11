@@ -38,7 +38,5 @@ const root = ReactDOM.createRoot(
 );
 
 root.render(
-  <StrictMode>
-    <AppInitializer />
-  </StrictMode>
+  <AppInitializer />
 );

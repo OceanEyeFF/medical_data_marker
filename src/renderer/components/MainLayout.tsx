@@ -32,6 +32,22 @@ import { ensureInitialization } from '../utils/cornerstoneInit';
 import { Enums } from '@cornerstonejs/core';
 
 function MainLayout() {
+  // 调试：组件生命周期追踪
+  const componentMountTime = React.useRef(Date.now());
+  console.log('[MainLayout] 🔄 [组件挂载] MainLayout组件已挂载', {
+    timestamp: new Date().toISOString(),
+    mountTime: componentMountTime.current
+  });
+
+  React.useEffect(() => {
+    return () => {
+      console.log('[MainLayout] 🔚 [组件卸载] MainLayout组件即将卸载', {
+        timestamp: new Date().toISOString(),
+        uptime: Date.now() - componentMountTime.current
+      });
+    };
+  }, []);
+
   // ✨ 阶段4: 布局优化 - 状态管理
   const [workDir, setWorkDir] = useState<string | null>(null);
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
@@ -59,7 +75,9 @@ function MainLayout() {
     currentImage,
     setSelectedSequence,
     setCurrentImageIndex,
-    setError
+    setError,
+    selectedModality,
+    selectedDirId
   } = useDicomStore();
 
   // ✨ 阶段3.2: 病例标注状态管理
@@ -69,15 +87,78 @@ function MainLayout() {
   const { loadConfigs, configs, selectConfig } = useConfigStore();
   const { loadAnnotations } = useAnnotationStore();
 
+  // 调试：useCallback稳定依赖项
+  const stableLoadConfigs = React.useCallback(() => {
+    return loadConfigs();
+  }, [loadConfigs]);
+
+  const stableLoadAnnotations = React.useCallback(() => {
+    return loadAnnotations();
+  }, [loadAnnotations]);
+
+  const stableSelectConfig = React.useCallback((id: string) => {
+    return selectConfig(id);
+  }, [selectConfig]);
+
+  const stableSetError = React.useCallback((error: string | null) => {
+    return setError(error);
+  }, [setError]);
+
+  // 调试：追踪所有状态变化
+  React.useEffect(() => {
+    console.log('[MainLayout] 🔄 [状态变化]', {
+      sequencesCount: sequences.length,
+      selectedSequenceUID: selectedSequence?.seriesUID,
+      currentImageIndex,
+      selectedModality: selectedModality?.modalityType,
+      selectedDirId,
+      timestamp: new Date().toISOString()
+    });
+  }, [sequences, selectedSequence, currentImageIndex, selectedModality, selectedDirId]);
+
+  // 调试：追踪所有useEffect执行
+  React.useEffect(() => {
+    console.log('[MainLayout] 🔄 [useEffect] 标注系统初始化执行', {
+      timestamp: new Date().toISOString()
+    });
+    return () => {
+      console.log('[MainLayout] 🔚 [useEffect] 标注系统初始化清理', {
+        timestamp: new Date().toISOString()
+      });
+    };
+  }, [stableLoadConfigs, stableLoadAnnotations, stableSelectConfig, stableSetError]);
+
   // 组件加载时初始化标注相关数据
   useEffect(() => {
+    console.log('[MainLayout] 🔄 [useEffect] 标注系统初始化逻辑执行', {
+      timestamp: new Date().toISOString(),
+      hasStableLoadConfigs: !!stableLoadConfigs,
+      hasStableLoadAnnotations: !!stableLoadAnnotations,
+      hasStableSelectConfig: !!stableSelectConfig,
+      hasStableSetError: !!stableSetError,
+      stableLoadConfigsRef: stableLoadConfigs?.toString?.(),
+      stableLoadAnnotationsRef: stableLoadAnnotations?.toString?.(),
+      stableSelectConfigRef: stableSelectConfig?.toString?.(),
+      stableSetErrorRef: stableSetError?.toString?.()
+    });
+
     const initializeAnnotationSystem = async () => {
       try {
+        console.log('[MainLayout] 🔄 [标注系统] 开始初始化', {
+          timestamp: new Date().toISOString()
+        });
+
         // 加载配置
-        await loadConfigs();
+        await stableLoadConfigs();
+        console.log('[MainLayout] ✅ [标注系统] 加载配置完成', {
+          timestamp: new Date().toISOString()
+        });
 
         // 加载标注
-        await loadAnnotations();
+        await stableLoadAnnotations();
+        console.log('[MainLayout] ✅ [标注系统] 加载标注完成', {
+          timestamp: new Date().toISOString()
+        });
 
         // 自动选择第一个配置作为默认配置
         const { configs, currentConfig } = useConfigStore.getState();
@@ -85,15 +166,27 @@ function MainLayout() {
           // 优先选择默认配置，如果没有默认配置则选择第一个
           const defaultConfig = configs.find(c => c.isDefault);
           const configToSelect = defaultConfig || configs[0];
-          selectConfig(configToSelect.id);
+          stableSelectConfig(configToSelect.id);
+          console.log('[MainLayout] ✅ [标注系统] 选择配置完成', {
+            configId: configToSelect.id,
+            timestamp: new Date().toISOString()
+          });
         }
+
+        console.log('[MainLayout] ✅ [标注系统] 初始化完成', {
+          timestamp: new Date().toISOString()
+        });
       } catch (error) {
-        setError(`初始化标注系统失败: ${error instanceof Error ? error.message : '未知错误'}`);
+        console.error('[MainLayout] ❌ [标注系统] 初始化失败', {
+          error: error instanceof Error ? error.message : String(error),
+          timestamp: new Date().toISOString()
+        });
+        stableSetError(`初始化标注系统失败: ${error instanceof Error ? error.message : '未知错误'}`);
       }
     };
 
     initializeAnnotationSystem();
-  }, [loadConfigs, loadAnnotations, selectConfig, setError]);
+  }, [stableLoadConfigs, stableLoadAnnotations, stableSelectConfig, stableSetError]);
 
   // 监听配置管理窗口打开事件
   useEffect(() => {
@@ -110,10 +203,15 @@ function MainLayout() {
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
     if (!selectedSequence?.images?.length) {
+      console.log('[MainLayout] ⚠️ [imageIds] 空序列，返回空数组', {
+        hasSelectedSequence: !!selectedSequence,
+        imagesLength: selectedSequence?.images?.length || 0,
+        sequenceUID: selectedSequence?.seriesUID
+      });
       return [];
     }
 
-    return selectedSequence.images.map(image => {
+    const ids = selectedSequence.images.map(image => {
       // 使用预注册的imageId (dicomfile:格式)
       // 这些imageId在DicomWorkflow中已经注册到fileManager
       if (image.imageId) {
@@ -123,6 +221,14 @@ function MainLayout() {
       // 备用方案：如果没有imageId，使用文件名作为标识符
       return `unknown:${image.filePath}`;
     });
+
+    console.log('[MainLayout] ✅ [imageIds] 计算完成', {
+      count: ids.length,
+      sequenceUID: selectedSequence.seriesUID,
+      firstImageId: ids[0]
+    });
+
+    return ids;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSequence?.images]);
 
@@ -167,8 +273,16 @@ function MainLayout() {
 
   // 处理目录选择
   const handleSelectDirectory = async (modality: ModalityDirectory, dirId: string) => {
+    console.log('[MainLayout] 🔄 [handleSelectDirectory] 开始处理目录选择', {
+      modalityType: modality.modalityType,
+      dirId,
+      timestamp: new Date().toISOString()
+    });
+
     if (!workDir) {
-      setError('请先设置工作目录');
+      const errorMsg = '请先设置工作目录';
+      console.error('[MainLayout] ❌ [handleSelectDirectory]', errorMsg);
+      setError(errorMsg);
       return;
     }
 
@@ -179,6 +293,14 @@ function MainLayout() {
       // 注意: 在渲染进程中使用字符串拼接，避免Node.js path模块
       const casePath = `${workDir}/${modality.modalityType}/${dirId}`;
 
+      console.log('[MainLayout] 🔄 [handleSelectDirectory] 开始加载DICOM', {
+        workDir,
+        modalityType: modality.modalityType,
+        dirId,
+        casePath,
+        timestamp: new Date().toISOString()
+      });
+
       // ✨ 阶段3.3: 连接病例导航与病例标注
       // 1. 加载DICOM序列到查看器
       await DicomWorkflow.loadDicomDirectory(workDir, modality.modalityType, dirId);
@@ -186,9 +308,10 @@ function MainLayout() {
       // 2. 更新病例标注状态 - 告诉右侧面板当前选择的是哪个病例
       await useCaseStore.getState().selectCase(casePath);
 
-      console.log('[MainLayout] 已选择病例:', casePath);
+      console.log('[MainLayout] ✅ [handleSelectDirectory] 已选择病例:', casePath);
     } catch (error) {
-      console.error('加载DICOM失败:', error);
+      console.error('[MainLayout] ❌ [handleSelectDirectory] 加载DICOM失败:', error);
+      setError(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -446,6 +569,27 @@ function MainLayout() {
 
           {/* 查看器主体 */}
           <div className="panel-content flex-1 relative p-0">
+            {/* 调试：渲染条件检查 */}
+            {(() => {
+              const renderCondition = cornerstoneError
+                ? 'cornerstoneError'
+                : selectedLocalFile?.imageId
+                ? 'selectedLocalFile'
+                : imageIds.length > 0
+                ? 'imageIds'
+                : 'default';
+
+              console.log('[MainLayout] 🎯 [渲染条件检查]', {
+                condition: renderCondition,
+                cornerstoneError: !!cornerstoneError,
+                hasSelectedLocalFile: !!selectedLocalFile?.imageId,
+                imageIdsLength: imageIds.length,
+                selectedSequenceUID: selectedSequence?.seriesUID
+              });
+
+              return null;
+            })()}
+
             {cornerstoneError ? (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white">
                 <div className="text-center">
