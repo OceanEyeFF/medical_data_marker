@@ -71,34 +71,23 @@ function DicomViewer({
    * 使用 setImageIdIndex 实现帧级切换，避免重建渲染引擎
    */
   const switchToImage = React.useCallback(async (imageIndex: number) => {
-    console.time('[DicomViewer] 帧切换');
-
     // 直接使用viewportRef.current（已经是StackViewport实例）
     const viewport = viewportRef.current;
 
     // 检查viewport是否已初始化
     if (!viewport) {
-      console.warn('[DicomViewer] viewport未初始化，跳过帧切换');
-      console.timeEnd('[DicomViewer] 帧切换');
       return;
     }
 
     // 检查API是否可用
     if (typeof viewport.setImageIdIndex !== 'function') {
-      console.warn('[DicomViewer] setImageIdIndex API不可用，使用兜底方案');
-      console.timeEnd('[DicomViewer] 帧切换');
       return;
     }
 
     try {
       // 执行帧切换（内部有索引检查：相同索引直接返回）
       await viewport.setImageIdIndex(imageIndex);
-      console.timeEnd('[DicomViewer] 帧切换');
-      console.log(`✅ 帧切换完成: ${imageIndex} (当前图像数: ${imageIds?.length || 0})`);
     } catch (error) {
-      console.timeEnd('[DicomViewer] 帧切换');
-      console.error('[DicomViewer] 帧切换失败:', error);
-
       // 使用稳定的错误处理
       handleError(error instanceof Error ? error : new Error('帧切换失败'));
     }
@@ -106,6 +95,12 @@ function DicomViewer({
 
   useEffect(() => {
     const initializeViewer = async () => {
+      // 🔍 调试：强制检查容器尺寸
+      if (elementRef.current) {
+        console.log('[DicomViewer] 🔍 [DEBUG] useEffect开始时容器尺寸:', elementRef.current.getBoundingClientRect());
+        console.log('[DicomViewer] 🔍 [DEBUG] 父容器尺寸:', elementRef.current.parentElement?.getBoundingClientRect());
+      }
+
       // 更严格的初始化检查
       if (initializedRef.current === true || displayImageIds.length === 0 || !elementRef.current) {
         return;
@@ -126,10 +121,14 @@ function DicomViewer({
         const element = elementRef.current;
         const rect = element.getBoundingClientRect();
         console.log('[DicomViewer] 容器尺寸:', { width: rect.width, height: rect.height });
+        console.log('[DicomViewer] 传入的height prop:', height);
+        console.log('[DicomViewer] 父容器:', element.parentElement);
+        console.log('[DicomViewer] 父容器尺寸:', element.parentElement?.getBoundingClientRect());
 
         if (rect.width < 100 || rect.height < 100) {
           const errorMsg = `视口尺寸过小 (${Math.round(rect.width)}x${Math.round(rect.height)}像素)，无法渲染图像。最小需要 100x100 像素。`;
           console.error('[DicomViewer]', errorMsg);
+          console.error('[DicomViewer] 容器样式:', window.getComputedStyle(element));
           setRenderError(errorMsg);
           setLoading(false);
           return;
@@ -196,6 +195,25 @@ function DicomViewer({
         console.log('[DicomViewer] 初始渲染完成');
         setLoading(false);
 
+        // 🚀 阶段1修改：调用resize重新计算尺寸（响应式布局支持）
+        console.log('[DicomViewer] 调用resize重新计算尺寸');
+        console.log('[DicomViewer] resize前容器尺寸:', elementRef.current?.getBoundingClientRect());
+        if (renderingEngineRef.current) {
+          renderingEngineRef.current.resize(true, true);
+          console.log('[DicomViewer] resize后容器尺寸:', elementRef.current?.getBoundingClientRect());
+        }
+
+        // 🔍 调试：延时再次检查容器尺寸（给DOM时间更新）
+        setTimeout(() => {
+          const rect = elementRef.current?.getBoundingClientRect();
+          console.log('[DicomViewer] 延时100ms后容器尺寸:', rect);
+          if (renderingEngineRef.current && rect && rect.height > 0) {
+            console.log('[DicomViewer] 延时调用resize');
+            renderingEngineRef.current.resize(true, true);
+            console.log('[DicomViewer] 延时resize后尺寸:', elementRef.current?.getBoundingClientRect());
+          }
+        }, 100);
+
         // 预加载图像到缓存（提高交互响应性）
         for (let i = 0; i < displayImageIds.length; i++) {
           const imageId = displayImageIds[i];
@@ -256,7 +274,6 @@ function DicomViewer({
     if (viewportRef.current &&
         typeof currentIndex === 'number' &&
         initializedRef.current) {
-      console.log('[DicomViewer] 监听索引变化，准备切换到:', currentIndex);
       switchToImage(currentIndex);
     }
   }, [currentIndex, initializedRef.current, switchToImage]);
@@ -302,8 +319,34 @@ function DicomViewer({
     };
   }, [currentIndex, imageIds, onIndexChange]); // 依赖数组
 
+  /**
+   * 🚀 阶段1修改：监听窗口大小变化，自动调整渲染引擎
+   * 当窗口大小改变时，重新计算Canvas尺寸，确保渲染区域正确显示
+   */
+  useEffect(() => {
+    const handleResize = () => {
+      if (renderingEngineRef.current && initializedRef.current) {
+        console.log('[DicomViewer] 窗口大小变化，重新计算尺寸');
+        renderingEngineRef.current.resize(true, false);
+      }
+    };
+
+    // 使用requestAnimationFrame和setTimeout确保在DOM更新后再调用
+    const debouncedResize = () => {
+      setTimeout(() => {
+        handleResize();
+      }, 100);
+    };
+
+    window.addEventListener('resize', debouncedResize);
+
+    return () => {
+      window.removeEventListener('resize', debouncedResize);
+    };
+  }, [initializedRef.current]);
+
   return (
-    <div className="relative">
+    <div className="relative h-full">
       {/* 图像信息面板 */}
       {fileName && (
         <div className="absolute top-4 left-4
@@ -347,11 +390,10 @@ function DicomViewer({
 
       <div
         ref={elementRef}
-        className="dicom-viewer"
+        className="dicom-viewer h-full"
         style={{
           width: '100%',
-          // ✨ 阶段4: 布局优化 - 动态高度计算
-          height: height || '500px'  // 支持自定义高度，默认为500px
+          height: height || '100%'  // 支持自定义高度，默认自适应父容器
         }}
       >
         {displayImageIds.length === 0 && !renderError && !loading && (

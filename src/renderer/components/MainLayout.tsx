@@ -20,6 +20,7 @@ import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
 import ImageNavigator from './ImageNavigator';
 import CaseAnnotationForm from './CaseAnnotationForm';
+import ConfigManager from './ConfigManager/ConfigManager';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
 import { useCaseStore } from '../stores/caseStore';
 import { useConfigStore } from '../stores/configStore';
@@ -34,6 +35,10 @@ function MainLayout() {
   // ✨ 阶段4: 布局优化 - 状态管理
   const [workDir, setWorkDir] = useState<string | null>(null);
   const [cornerstoneError, setCornerstoneError] = useState<string | null>(null);
+  const [showConfigManager, setShowConfigManager] = useState(false);
+
+  // ✨ 左侧栏隐藏/显示功能
+  const [isLeftPanelVisible, setIsLeftPanelVisible] = useState(true);
 
   // @deprecated 阶段4: 本地文件模式已禁用，保留代码以便将来恢复
   const [activeTab, setActiveTab] = useState<'directory' | 'local'>('local');
@@ -44,16 +49,8 @@ function MainLayout() {
 
   const isElectronReady = useElectronAPI();
 
-  // ✨ 阶段4: 布局优化 - 动态高度计算
-  /**
-   * 高度计算公式: calc(100vh - 532px)
-   * - 56px: header高度
-   * - 60px: panel-header高度
-   * - 400px: ImageNavigator高度 (阶段4调整)
-   * - 16px: 内边距总计
-   * 总计: 532px
-   */
-  const viewerHeight = 'calc(100vh - 532px)';
+  // ✨ 阶段4: 布局优化 - 自适应高度
+  // DicomViewer现在使用flex布局自适应父容器高度，无需固定高度计算
 
   const {
     sequences,
@@ -74,29 +71,23 @@ function MainLayout() {
 
   // 组件加载时初始化标注相关数据
   useEffect(() => {
-    console.log('[MainLayout] 初始化标注系统...');
-
     const initializeAnnotationSystem = async () => {
       try {
         // 加载配置
         await loadConfigs();
-        console.log('[MainLayout] 配置加载完成');
 
         // 加载标注
         await loadAnnotations();
-        console.log('[MainLayout] 标注数据加载完成');
 
         // 自动选择第一个配置作为默认配置
-        const { configs, selectedConfigId } = useConfigStore.getState();
-        if (configs.length > 0 && !selectedConfigId) {
+        const { configs, currentConfig } = useConfigStore.getState();
+        if (configs.length > 0 && !currentConfig) {
           // 优先选择默认配置，如果没有默认配置则选择第一个
           const defaultConfig = configs.find(c => c.isDefault);
           const configToSelect = defaultConfig || configs[0];
           selectConfig(configToSelect.id);
-          console.log('[MainLayout] 已自动选择配置:', configToSelect.name);
         }
       } catch (error) {
-        console.error('[MainLayout] 初始化标注系统失败:', error);
         setError(`初始化标注系统失败: ${error instanceof Error ? error.message : '未知错误'}`);
       }
     };
@@ -104,14 +95,20 @@ function MainLayout() {
     initializeAnnotationSystem();
   }, [loadConfigs, loadAnnotations, selectConfig, setError]);
 
+  // 监听配置管理窗口打开事件
+  useEffect(() => {
+    const handleOpenConfigManager = () => {
+      setShowConfigManager(true);
+    };
+
+    window.addEventListener('openConfigManager', handleOpenConfigManager);
+    return () => {
+      window.removeEventListener('openConfigManager', handleOpenConfigManager);
+    };
+  }, []);
+
   // 构建当前图像的imageIds
   const imageIds = React.useMemo(() => {
-    console.log('[DEBUG] imageIds 重新计算', {
-      sequenceId: selectedSequence?.seriesUID,
-      imageCount: selectedSequence?.images?.length,
-      timestamp: new Date().toLocaleTimeString()
-    });
-
     if (!selectedSequence?.images?.length) {
       return [];
     }
@@ -124,7 +121,6 @@ function MainLayout() {
       }
 
       // 备用方案：如果没有imageId，使用文件名作为标识符
-      console.warn('图像缺少imageId:', image.filePath);
       return `unknown:${image.filePath}`;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -302,6 +298,16 @@ function MainLayout() {
             >
               选择目录
             </button>
+
+            {/* 配置管理按钮 */}
+            <button
+              className="text-sm px-4 py-2 bg-green-500 text-white rounded-md
+                         hover:bg-green-600 transition-colors duration-200
+                         focus:outline-none focus:ring-2 focus:ring-green-500"
+              onClick={() => setShowConfigManager(true)}
+            >
+              配置管理
+            </button>
           </div>
         </div>
       </header>
@@ -309,7 +315,9 @@ function MainLayout() {
       {/* 主要内容区域 */}
       <div className="content-area flex-1 flex overflow-hidden">
         {/* 左侧文件浏览器/选择器 */}
-        <div className="left-panel w-80 bg-white border-r border-gray-200 flex flex-col">
+        <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
+                         transition-all duration-300 ease-in-out overflow-hidden
+                         ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}>
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -391,8 +399,24 @@ function MainLayout() {
           </div>
         </div>
 
+        {/* 左侧栏切换按钮 */}
+        <button
+          className={`fixed left-0 top-1/2 transform -translate-y-1/2 z-50
+                     bg-blue-500 hover:bg-blue-600 text-white rounded-r-lg
+                     px-3 py-6 shadow-lg transition-all duration-300 ease-in-out
+                     ${isLeftPanelVisible ? 'translate-x-80' : 'translate-x-0'}`}
+          onClick={() => setIsLeftPanelVisible(!isLeftPanelVisible)}
+          title={isLeftPanelVisible ? '收起左侧栏' : '展开左侧栏'}
+        >
+          <span className={`transform transition-transform duration-300 inline-block
+                           ${isLeftPanelVisible ? 'rotate-0' : 'rotate-180'}`}>
+            ◀
+          </span>
+        </button>
+
         {/* ✨ 阶段4: 布局优化 - 中央查看器区域 (动态高度) */}
-        <div className="center-panel flex-1 flex flex-col bg-gray-800">
+        {/* ✨ 阶段4.2: 宽度权重优化 - 中间面板获得更多空间 */}
+        <div className="center-panel flex-[2] flex flex-col bg-gray-800">
           {/* 查看器标题栏 */}
           <div className="panel-header bg-gray-900 border-b border-gray-700 px-4 py-3">
             <div className="flex items-center justify-between">
@@ -421,7 +445,7 @@ function MainLayout() {
           </div>
 
           {/* 查看器主体 */}
-          <div className="panel-content flex-1 relative min-h-0">
+          <div className="panel-content flex-1 relative p-0">
             {cornerstoneError ? (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white">
                 <div className="text-center">
@@ -434,8 +458,6 @@ function MainLayout() {
                 imageId={selectedLocalFile.imageId}
                 fileName={selectedLocalFile.name}
                 viewportType={Enums.ViewportType.STACK}
-                // ✨ 阶段4: 布局优化 - 传递动态高度
-                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
@@ -449,8 +471,6 @@ function MainLayout() {
                   setCurrentImageIndex(index);
                 }}
                 viewportType={Enums.ViewportType.STACK}
-                // ✨ 阶段4: 布局优化 - 传递动态高度
-                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
@@ -475,11 +495,19 @@ function MainLayout() {
               onImageIndexChange={handleImageIndexChange}
             />
           )}
+          {/* ✨ 预留区域 - 未来扩展 */}
+          {sequences.length > 0 && (
+            <div className="future-extension-panel h-[100px] bg-gray-50 border-t border-gray-200 p-3">
+              <div className="text-xs text-gray-500 text-center">
+                图像工具/参数面板预留区域 (即将推出)
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ✨ 阶段3.2: 病例标注表单集成 - 右侧标注面板 */}
-        {/* ✨ 阶段4.1: 响应式宽度优化 - 根据屏幕尺寸调整面板宽度 */}
-        <aside className="right-panel w-96 md:w-[500px] lg:w-[600px] bg-gray-50 border-l border-gray-200 flex flex-col">
+        {/* ✨ 阶段4.3: 移除宽度限制 - 让中间面板获得更多扩展空间 */}
+        <aside className="right-panel flex-1 max-w-[600px] bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
             {selectedCasePath && (
@@ -501,6 +529,27 @@ function MainLayout() {
           </div>
         </aside>
       </div>
+
+      {/* 配置管理模态窗口 */}
+      {showConfigManager && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+             style={{ isolation: 'isolate' }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-gray-200">
+              <h2 className="text-xl font-bold text-gray-800">配置管理</h2>
+              <button
+                onClick={() => setShowConfigManager(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl font-bold w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100"
+              >
+                ×
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6">
+              <ConfigManager />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

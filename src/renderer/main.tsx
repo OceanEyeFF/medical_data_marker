@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { useAppStore } from './stores/appStore';
 import './styles/index.css';
+import './styles/json-editor.css';
 
 function AppInitializer() {
   const { initialize, isInitialized, isLoading, errorMessage } = useAppStore();

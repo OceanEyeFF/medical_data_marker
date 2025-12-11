@@ -70,7 +70,6 @@ body {
 /* b7 */
 .left-panel,
 .right-panel {
-  width: 280px;
   background-color: #ffffff;
   display: flex;
   flex-direction: column;

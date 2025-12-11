@@ -35,7 +35,7 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
 }) => {
   // Store hooks
   const { currentCaseAnnotation, saveCaseAnnotation, loadCaseAnnotation } = useCaseStore();
-  const { currentConfig } = useConfigStore();
+  const { configs, currentConfig, selectConfig } = useConfigStore();
   const { currentImage } = useDicomStore();
 
   // Form state
@@ -243,6 +243,69 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
         imageCount={imageFiles.length}
         annotationStatus={isDirty ? 'editing' : (currentCaseAnnotation ? 'saved' : 'new')}
       />
+
+      {/* 配置选择器 */}
+      <div className="config-selector mb-4">
+        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 border border-gray-200/50 shadow-sm">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="text-xl">🎯</span>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-800">当前使用的标注模板</h3>
+              <p className="text-xs text-gray-600">选择适合的AI训练数据标注模板</p>
+            </div>
+          </div>
+
+          {configs.length === 0 ? (
+            <div className="text-center py-6 bg-white/60 backdrop-blur-sm rounded-lg border border-gray-200/50">
+              <div className="text-4xl mb-3">📋</div>
+              <p className="text-sm font-semibold text-gray-600 mb-2">暂无可用标注模板</p>
+              <p className="text-xs text-gray-500 mb-4">请先在配置管理中创建AI训练数据标注模板</p>
+              <button
+                onClick={() => {
+                  // 触发配置管理窗口打开事件
+                  const event = new CustomEvent('openConfigManager');
+                  window.dispatchEvent(event);
+                }}
+                className="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-sm font-medium rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 transform hover:scale-105"
+              >
+                🎯 去创建配置
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <select
+                value={currentConfig?.id || ''}
+                onChange={(e) => {
+                  const configId = e.target.value;
+                  if (configId) {
+                    selectConfig(configId);
+                  }
+                }}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/70 backdrop-blur-sm transition-all duration-300 hover:bg-white/90"
+              >
+                <option value="">请选择标注模板...</option>
+                {configs.map((config) => (
+                  <option key={config.id} value={config.id}>
+                    {config.name} - {config.description}
+                  </option>
+                ))}
+              </select>
+
+              {currentConfig && (
+                <div className="flex items-center gap-2 text-xs text-gray-600">
+                  <span className="px-2 py-1 bg-gradient-to-r from-blue-50 to-purple-50 text-blue-600 rounded-md border border-blue-200/50">
+                    ✅ 当前配置: {currentConfig.name}
+                  </span>
+                  <span className="text-gray-400">|</span>
+                  <span className="text-gray-500">
+                    {Object.keys(currentConfig.schema?.properties || {}).length} 个扩展字段
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* 状态指示器 */}
       {isDirty && (

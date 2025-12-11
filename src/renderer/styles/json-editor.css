@@ -1,0 +1,1048 @@
+/**
+ * JSON Editor 现代化样式美化
+ * 医疗蓝紫主题 + 玻璃拟态设计
+ */
+
+/* ==========================================================================
+   容器基础样式
+   ========================================================================== */
+
+.json-editor-container,
+.modern-json-editor {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  background: transparent;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* 现代化增强样式 */
+.modern-json-editor .container {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+  padding: 24px;
+  position: relative;
+}
+
+.modern-json-editor .container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.5), transparent);
+}
+
+/* ==========================================================================
+   整体表单样式
+   ========================================================================== */
+
+.json-editor-container .container {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  border: 1px solid rgba(229, 231, 235, 0.6);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  padding: 20px;
+}
+
+/* ==========================================================================
+   标题和分组样式
+   ========================================================================== */
+
+.json-editor-container .je-header,
+.modern-json-editor .je-header,
+.json-editor-container .je-header[class*="je-object"],
+.json-editor-container .je-header[class*="je-array"],
+.json-editor-container .je-header[class*="je-object__title"],
+.json-editor-container .je-header[class*="je-array__title"] {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 16px 20px;
+  margin: -24px -24px 24px -24px;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+  position: relative;
+  overflow: hidden;
+  width: calc(100% + 48px);
+  left: -24px;
+}
+
+.json-editor-container .je-header::before,
+.modern-json-editor .je-header::before,
+.json-editor-container .je-header[class*="je-object"]::before,
+.json-editor-container .je-header[class*="je-array"]::before,
+.json-editor-container .je-header[class*="je-object__title"]::before,
+.json-editor-container .je-header[class*="je-array__title"]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  animation: shimmer 3s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.json-editor-container .je-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.json-editor-container .je-header h3::before {
+  content: "📋";
+  font-size: 18px;
+}
+
+/* ==========================================================================
+   字段容器样式
+   ========================================================================== */
+
+.json-editor-container .form-control {
+  margin-bottom: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  padding: 12px;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.json-editor-container .form-control:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   标签样式
+   ========================================================================== */
+
+.json-editor-container label {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.json-editor-container label .required {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   输入框样式
+   ========================================================================== */
+
+.json-editor-container input[type="text"],
+.json-editor-container input[type="number"],
+.json-editor-container input[type="email"],
+.json-editor-container input[type="url"],
+.json-editor-container input[type="date"],
+.json-editor-container input[type="time"],
+.json-editor-container textarea,
+.json-editor-container select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: all 0.3s ease;
+  color: #1f2937;
+}
+
+.json-editor-container input:focus,
+.json-editor-container textarea:focus,
+.json-editor-container select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   文本域样式
+   ========================================================================== */
+
+.json-editor-container textarea {
+  min-height: 80px;
+  resize: vertical;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   复选框和单选框样式
+   ========================================================================== */
+
+.json-editor-container input[type="checkbox"],
+.json-editor-container input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #667eea;
+  cursor: pointer;
+}
+
+.json-editor-container .checkbox,
+.json-editor-container .radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.json-editor-container .checkbox:hover,
+.json-editor-container .radio:hover {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+/* ==========================================================================
+   下拉选择框样式
+   ========================================================================== */
+
+.json-editor-container select {
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=US-ASCII,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5'><path fill='%23666' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  padding-right: 35px;
+}
+
+/* ==========================================================================
+   按钮样式
+   ========================================================================== */
+
+.json-editor-container .btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.json-editor-container .btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.json-editor-container .btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.json-editor-container .btn-secondary {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.json-editor-container .btn-secondary:hover {
+  background: #e5e7eb;
+  transform: translateY(-1px);
+}
+
+.json-editor-container .btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+
+.json-editor-container .btn-danger:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+}
+
+/* ==========================================================================
+   数组样式
+   ========================================================================== */
+
+.json-editor-container .array-control {
+  border: 2px dashed #d1d5db;
+  border-radius: 8px;
+  padding: 20px;
+  background: rgba(249, 250, 251, 0.8);
+  margin-bottom: 16px;
+}
+
+.json-editor-container .array-control .form-control {
+  background: white;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* Object和Array容器的特殊样式 */
+.json-editor-container .je-object__container,
+.json-editor-container .je-array__container {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px 0;
+  position: relative;
+}
+
+.json-editor-container .je-object__container:hover,
+.json-editor-container .je-array__container:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+}
+
+/* ==========================================================================
+   对象样式
+   ========================================================================== */
+
+.json-editor-container .object-control {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  background: rgba(249, 250, 251, 0.6);
+  margin-bottom: 16px;
+}
+
+.json-editor-container .object-control .form-control {
+  background: white;
+  border: 1px solid #e5e7eb;
+}
+
+/* ==========================================================================
+   错误提示样式
+   ========================================================================== */
+
+.json-editor-container .je-error {
+  background: rgba(254, 226, 226, 0.8);
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.json-editor-container .je-error::before {
+  content: "⚠️";
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   折叠/展开样式
+   ========================================================================== */
+
+.json-editor-container .je-collapsible .je-header {
+  cursor: pointer;
+  position: relative;
+  padding-right: 40px;
+}
+
+.json-editor-container .je-collapsible .je-header::after {
+  content: "▾";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: transform 0.3s ease;
+  font-size: 16px;
+}
+
+.json-editor-container .je-collapsed .je-header::after {
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+/* ==========================================================================
+   工具提示样式
+   ========================================================================== */
+
+.json-editor-container .je-help {
+  background: rgba(59, 130, 246, 0.1);
+  color: #1e40af;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-top: 4px;
+  border-left: 3px solid #3b82f6;
+}
+
+/* ==========================================================================
+   响应式设计
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  .json-editor-container .container {
+    padding: 16px;
+    margin: 0;
+    border-radius: 8px;
+  }
+
+  .json-editor-container .je-header {
+    margin: -16px -16px 16px -16px;
+    padding: 12px 16px;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .json-editor-container .form-control {
+    margin-bottom: 12px;
+    padding: 10px;
+  }
+
+  .json-editor-container input,
+  .json-editor-container textarea,
+  .json-editor-container select {
+    font-size: 16px; /* 防止iOS缩放 */
+  }
+
+  .json-editor-container .btn {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
+
+/* ==========================================================================
+   深色模式支持
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  .json-editor-container .container {
+    background: rgba(31, 41, 55, 0.9);
+    border-color: rgba(75, 85, 99, 0.6);
+    color: #f9fafb;
+  }
+
+  .json-editor-container .je-header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  }
+
+  .json-editor-container .form-control {
+    background: rgba(55, 65, 81, 0.8);
+    border-color: rgba(75, 85, 99, 0.8);
+    color: #f9fafb;
+  }
+
+  .json-editor-container label {
+    color: #e5e7eb;
+  }
+
+  .json-editor-container input,
+  .json-editor-container textarea,
+  .json-editor-container select {
+    background: rgba(55, 65, 81, 0.9);
+    border-color: #4b5563;
+    color: #f9fafb;
+  }
+
+  .json-editor-container .array-control {
+    background: rgba(31, 41, 55, 0.6);
+    border-color: #4b5563;
+  }
+
+  .json-editor-container .object-control {
+    background: rgba(31, 41, 55, 0.6);
+    border-color: #4b5563;
+  }
+}
+
+/* ==========================================================================
+   动画效果
+   ========================================================================== */
+
+.json-editor-container .form-control {
+  animation: fadeInUp 0.4s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.json-editor-container .je-header {
+  animation: slideInDown 0.3s ease-out;
+}
+
+@keyframes slideInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   加载状态样式
+   ========================================================================== */
+
+.json-editor-container.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.json-editor-container.loading::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #667eea;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   成功状态样式
+   ========================================================================== */
+
+.json-editor-container .form-control.success {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+
+.json-editor-container .form-control.success::after {
+  content: "✅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+}
+
+/* ==========================================================================
+   Tailwind主题兼容样式 (新增)
+   针对JSON Editor在Tailwind环境下的样式优化
+   ========================================================================== */
+
+/* 表单组容器 - Tailwind主题实际生成的类 */
+.json-editor-container .form-group {
+  margin-bottom: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  padding: 12px;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  position: relative;
+}
+
+.json-editor-container .form-group:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+  transform: translateY(-1px);
+}
+
+/* 输入框 - 通用样式覆盖 */
+.json-editor-container input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: all 0.3s ease;
+  color: #1f2937;
+}
+
+.json-editor-container input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* 文本域 */
+.json-editor-container textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1f2937;
+  resize: vertical;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  line-height: 1.5;
+}
+
+.json-editor-container textarea:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* 下拉选择框 - Tailwind使用form-select */
+.json-editor-container .form-select {
+  width: 100%;
+  padding: 10px 12px;
+  padding-right: 35px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1f2937;
+  background-image: url("data:image/svg+xml;charset=US-ASCII,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5'><path fill='%23666' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.json-editor-container .form-select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* 复选框和单选框 */
+.json-editor-container input[type="checkbox"],
+.json-editor-container input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #667eea;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.json-editor-container .checkbox,
+.json-editor-container .radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.json-editor-container .checkbox:hover,
+.json-editor-container .radio:hover {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+/* 按钮样式 - Tailwind使用bg-blue-700等类名 */
+.json-editor-container button[class*="bg-blue-700"],
+.json-editor-container button[class*="bg-blue-600"] {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+  text-decoration: none;
+}
+
+.json-editor-container button[class*="bg-blue-700"]:hover,
+.json-editor-container button[class*="bg-blue-600"]:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.json-editor-container button[class*="bg-blue-700"]:active,
+.json-editor-container button[class*="bg-blue-600"]:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+/* 标签样式增强 */
+.json-editor-container label {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.json-editor-container label .required {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+/* 类型切换器样式 */
+.json-editor-container .je-switcher {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 14px;
+  color: #1f2937;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.json-editor-container .je-switcher:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Object和Array内部的控件样式 */
+.json-editor-container .je-object__container input,
+.json-editor-container .je-object__container textarea,
+.json-editor-container .je-object__container select,
+.json-editor-container .je-array__container input,
+.json-editor-container .je-array__container textarea,
+.json-editor-container .je-array__container select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: all 0.3s ease;
+  color: #1f2937;
+  margin-top: 8px;
+}
+
+.json-editor-container .je-object__container input:focus,
+.json-editor-container .je-object__container textarea:focus,
+.json-editor-container .je-object__container select:focus,
+.json-editor-container .je-array__container input:focus,
+.json-editor-container .je-array__container textarea:focus,
+.json-editor-container .je-array__container select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  background: white;
+  transform: translateY(-1px);
+}
+
+/* Object和Array内部的标签样式 */
+.json-editor-container .je-object__container label,
+.json-editor-container .je-array__container label {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  margin-bottom: 4px;
+  display: block;
+}
+
+.json-editor-container .je-object__container .je-switcher,
+.json-editor-container .je-array__container .je-switcher {
+  margin-top: 4px;
+}
+
+/* w-full类名的元素宽度修复 */
+.json-editor-container .w-full {
+  width: 100% !important;
+}
+
+/* JSON Editor自动生成的数据容器样式 */
+.json-editor-container [data-schemapath] {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+.json-editor-container [data-schemapath]:hover {
+  border-color: #667eea;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+}
+
+/* flex布局容器修复 */
+.json-editor-container .flex {
+  display: flex;
+}
+
+.json-editor-container .flex-wrap {
+  flex-wrap: wrap;
+}
+
+.json-editor-container .flex-col {
+  flex-direction: column;
+}
+
+.json-editor-container .items-center {
+  align-items: center;
+}
+
+.json-editor-container .justify-between {
+  justify-content: space-between;
+}
+
+/* px-1类名的内边距修复 */
+.json-editor-container .px-1 {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+/* 嵌套容器的特殊处理 */
+.json-editor-container .je-object__container .je-object__container,
+.json-editor-container .je-array__container .je-array__container {
+  margin-left: 16px;
+  border-left: 3px solid #667eea;
+  padding-left: 12px;
+}
+
+/* b标签（字段名）的样式 */
+.json-editor-container b {
+  font-weight: 600;
+  color: #374151;
+  font-size: 14px;
+  display: inline-block;
+  margin-right: 8px;
+  min-width: 80px;
+}
+
+/* Tailwind实用类覆盖 */
+.json-editor-container .block {
+  display: block !important;
+}
+
+.json-editor-container .text-xs {
+  font-size: 12px !important;
+}
+
+.json-editor-container .text-sm {
+  font-size: 14px !important;
+}
+
+.json-editor-container .text-black {
+  color: #000 !important;
+}
+
+.json-editor-container .text-white {
+  color: #fff !important;
+}
+
+.json-editor-container .bg-white {
+  background-color: #fff !important;
+}
+
+.json-editor-container .bg-grey {
+  background-color: #9ca3af !important;
+}
+
+.json-editor-container .border-grey {
+  border-color: #9ca3af !important;
+}
+
+.json-editor-container .border {
+  border-width: 1px !important;
+}
+
+.json-editor-container .border-0 {
+  border-width: 0 !important;
+}
+
+.json-editor-container .rounded {
+  border-radius: 0.25rem !important;
+}
+
+.json-editor-container .leading-normal {
+  line-height: 1.5 !important;
+}
+
+/* mb类名的边距修复 */
+.json-editor-container .mb-1 {
+  margin-bottom: 4px !important;
+}
+
+.json-editor-container .mb-3 {
+  margin-bottom: 12px !important;
+}
+
+.json-editor-container .mb-4 {
+  margin-bottom: 16px !important;
+}
+
+.json-editor-container .mb-6 {
+  margin-bottom: 24px !important;
+}
+
+/* p类名的内边距修复 */
+.json-editor-container .p-1 {
+  padding: 4px !important;
+}
+
+.json-editor-container .p-6 {
+  padding: 24px !important;
+}
+
+/* 特殊的位置和尺寸类 */
+.json-editor-container .relative {
+  position: relative !important;
+}
+
+.json-editor-container .absolute {
+  position: absolute !important;
+}
+
+.json-editor-container .inset-0 {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+}
+
+/* 隐藏元素的样式 */
+.json-editor-container [style*="display: none"] {
+  display: none !important;
+}
+
+/* 错误状态样式 */
+.json-editor-container .has-error,
+.json-editor-container .form-group.has-error {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+}
+
+.json-editor-container .has-error input,
+.json-editor-container .has-error textarea,
+.json-editor-container .has-error select,
+.json-editor-container .has-error .form-select {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+}
+
+.json-editor-container .text-red,
+.json-editor-container .je-error {
+  color: #dc2626;
+  font-size: 13px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.json-editor-container .je-error::before {
+  content: "⚠️";
+  font-size: 14px;
+}
+
+/* 工具提示样式 */
+.json-editor-container .je-help {
+  background: rgba(59, 130, 246, 0.1);
+  color: #1e40af;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-top: 4px;
+  border-left: 3px solid #3b82f6;
+}
+
+/* 模态弹窗中的样式增强 */
+.json-editor-container .je-modal {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  padding: 20px;
+}
+
+.json-editor-container .property-selector-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  transition: all 0.3s ease;
+}
+
+.json-editor-container .property-selector-input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* 文本区域 - 编辑JSON用 */
+.json-editor-container .je-textarea {
+  width: 100%;
+  min-height: 200px;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1f2937;
+  resize: vertical;
+}
+
+.json-editor-container .je-textarea:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* 成功状态样式 */
+.json-editor-container .form-control.success,
+.json-editor-container .form-group.success {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+
+.json-editor-container .form-control.success::after,
+.json-editor-container .form-group.success::after {
+  content: "✅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+}

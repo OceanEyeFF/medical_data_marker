@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
     "dev:vite": "vite",
-    "dev:electron": "wait-on http://localhost:5173 && NODE_ENV=development node scripts/build-preload.js && NODE_ENV=development npx electron .",
-    "build": "tsc -b && npx tsc -p tsconfig.main.json && node scripts/build-preload.js && vite build",
+    "dev:electron": "wait-on http://localhost:5173 && npx tsc -p tsconfig.main.json && echo '{\"type\":\"commonjs\"}' > dist/main/package.json && NODE_ENV=development node scripts/build-preload.js && NODE_ENV=development npx electron .",
+    "build": "tsc -b && npx tsc -p tsconfig.main.json && echo '{\"type\":\"commonjs\"}' > dist/main/package.json && node scripts/build-preload.js && vite build",
     "preview": "vite preview",
     "electron:build": "npm run build && electron-builder",
     "electron:dev": "ts-node src/main/index.ts",
