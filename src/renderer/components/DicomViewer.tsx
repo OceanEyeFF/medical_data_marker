@@ -185,6 +185,12 @@ function DicomViewer({
         console.log('[DicomViewer] 初始渲染完成');
         setLoading(false);
 
+        // 🚀 阶段1修改：调用resize重新计算尺寸（响应式布局支持）
+        console.log('[DicomViewer] 调用resize重新计算尺寸');
+        if (renderingEngineRef.current) {
+          renderingEngineRef.current.resize(true, true);
+        }
+
         // 预加载图像到缓存（提高交互响应性）
         for (let i = 0; i < displayImageIds.length; i++) {
           const imageId = displayImageIds[i];
@@ -289,6 +295,32 @@ function DicomViewer({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [currentIndex, imageIds, onIndexChange]); // 依赖数组
+
+  /**
+   * 🚀 阶段1修改：监听窗口大小变化，自动调整渲染引擎
+   * 当窗口大小改变时，重新计算Canvas尺寸，确保渲染区域正确显示
+   */
+  useEffect(() => {
+    const handleResize = () => {
+      if (renderingEngineRef.current && initializedRef.current) {
+        console.log('[DicomViewer] 窗口大小变化，重新计算尺寸');
+        renderingEngineRef.current.resize(true, false);
+      }
+    };
+
+    // 使用requestAnimationFrame和setTimeout确保在DOM更新后再调用
+    const debouncedResize = () => {
+      setTimeout(() => {
+        handleResize();
+      }, 100);
+    };
+
+    window.addEventListener('resize', debouncedResize);
+
+    return () => {
+      window.removeEventListener('resize', debouncedResize);
+    };
+  }, [initializedRef.current]);
 
   return (
     <div className="relative">
