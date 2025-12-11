@@ -338,8 +338,7 @@ function DicomViewer({
         className="dicom-viewer"
         style={{
           width: '100%',
-          // ✨ 阶段4: 布局优化 - 动态高度计算
-          height: height || '500px'  // 支持自定义高度，默认为500px
+          height: height || '100%'  // 支持自定义高度，默认自适应父容器
         }}
       >
         {displayImageIds.length === 0 && !renderError && !loading && (
