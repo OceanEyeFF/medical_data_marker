@@ -95,6 +95,12 @@ function DicomViewer({
 
   useEffect(() => {
     const initializeViewer = async () => {
+      // 🔍 调试：强制检查容器尺寸
+      if (elementRef.current) {
+        console.log('[DicomViewer] 🔍 [DEBUG] useEffect开始时容器尺寸:', elementRef.current.getBoundingClientRect());
+        console.log('[DicomViewer] 🔍 [DEBUG] 父容器尺寸:', elementRef.current.parentElement?.getBoundingClientRect());
+      }
+
       // 更严格的初始化检查
       if (initializedRef.current === true || displayImageIds.length === 0 || !elementRef.current) {
         return;
@@ -340,7 +346,7 @@ function DicomViewer({
   }, [initializedRef.current]);
 
   return (
-    <div className="relative">
+    <div className="relative h-full">
       {/* 图像信息面板 */}
       {fileName && (
         <div className="absolute top-4 left-4
@@ -384,7 +390,7 @@ function DicomViewer({
 
       <div
         ref={elementRef}
-        className="dicom-viewer"
+        className="dicom-viewer h-full"
         style={{
           width: '100%',
           height: height || '100%'  // 支持自定义高度，默认自适应父容器
