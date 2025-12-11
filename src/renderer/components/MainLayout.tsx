@@ -497,7 +497,7 @@ function MainLayout() {
           )}
           {/* ✨ 预留区域 - 未来扩展 */}
           {sequences.length > 0 && (
-            <div className="future-extension-panel min-h-[100px] bg-gray-50 border-t border-gray-200 p-3">
+            <div className="future-extension-panel h-[100px] bg-gray-50 border-t border-gray-200 p-3">
               <div className="text-xs text-gray-500 text-center">
                 图像工具/参数面板预留区域 (即将推出)
               </div>

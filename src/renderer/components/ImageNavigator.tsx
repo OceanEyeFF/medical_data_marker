@@ -30,7 +30,7 @@ function ImageNavigator({
   };
 
   return (
-    <div className="image-navigator bg-gray-50 border-t border-gray-200 min-h-[180px] max-h-[240px] flex flex-col">
+    <div className="image-navigator bg-gray-50 border-t border-gray-200 h-[240px] flex flex-col">
       {/* ✨ 阶段4: 布局优化 - 高度从256px调整为400px */}
       <div className="navigator-header p-3 border-b border-gray-200">
         <h3 className="text-lg font-semibold mb-2">图像导航</h3>
