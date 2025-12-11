@@ -49,16 +49,8 @@ function MainLayout() {
 
   const isElectronReady = useElectronAPI();
 
-  // ✨ 阶段4: 布局优化 - 动态高度计算
-  /**
-   * 高度计算公式: calc(100vh - 212px)
-   * - 56px: header高度
-   * - 60px: panel-header高度
-   * - 96px: ImageNavigator自适应高度 (min:180px + padding:16px)
-   * - 预留空间: 未来扩展区域 (图像工具/参数面板)
-   * 总计: 212px
-   */
-  const viewerHeight = 'calc(100vh - 212px)';
+  // ✨ 阶段4: 布局优化 - 自适应高度
+  // DicomViewer现在使用flex布局自适应父容器高度，无需固定高度计算
 
   const {
     sequences,
@@ -466,8 +458,6 @@ function MainLayout() {
                 imageId={selectedLocalFile.imageId}
                 fileName={selectedLocalFile.name}
                 viewportType={Enums.ViewportType.STACK}
-                // ✨ 阶段4: 布局优化 - 传递动态高度
-                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
@@ -481,8 +471,6 @@ function MainLayout() {
                   setCurrentImageIndex(index);
                 }}
                 viewportType={Enums.ViewportType.STACK}
-                // ✨ 阶段4: 布局优化 - 传递动态高度
-                height={viewerHeight}
                 onError={(error) => {
                   setCornerstoneError(error.message);
                 }}
