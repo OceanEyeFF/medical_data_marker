@@ -51,14 +51,14 @@ function MainLayout() {
 
   // ✨ 阶段4: 布局优化 - 动态高度计算
   /**
-   * 高度计算公式: calc(100vh - 532px)
+   * 高度计算公式: calc(100vh - 212px)
    * - 56px: header高度
    * - 60px: panel-header高度
-   * - 400px: ImageNavigator高度 (阶段4调整)
-   * - 16px: 内边距总计
-   * 总计: 532px
+   * - 96px: ImageNavigator自适应高度 (min:180px + padding:16px)
+   * - 预留空间: 未来扩展区域 (图像工具/参数面板)
+   * 总计: 212px
    */
-  const viewerHeight = 'calc(100vh - 532px)';
+  const viewerHeight = 'calc(100vh - 212px)';
 
   const {
     sequences,
@@ -506,6 +506,14 @@ function MainLayout() {
               onSequenceChange={handleSequenceChange}
               onImageIndexChange={handleImageIndexChange}
             />
+          )}
+          {/* ✨ 预留区域 - 未来扩展 */}
+          {sequences.length > 0 && (
+            <div className="future-extension-panel min-h-[100px] bg-gray-50 border-t border-gray-200 p-3">
+              <div className="text-xs text-gray-500 text-center">
+                图像工具/参数面板预留区域 (即将推出)
+              </div>
+            </div>
           )}
         </div>
 

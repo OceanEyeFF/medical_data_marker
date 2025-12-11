@@ -30,10 +30,10 @@ function ImageNavigator({
   };
 
   return (
-    <div className="image-navigator bg-gray-50 border-t border-gray-200 h-[400px] flex flex-col">
+    <div className="image-navigator bg-gray-50 border-t border-gray-200 min-h-[180px] max-h-[240px] flex flex-col">
       {/* ✨ 阶段4: 布局优化 - 高度从256px调整为400px */}
-      <div className="navigator-header p-4 border-b border-gray-200">
-        <h3 className="text-lg font-semibold mb-3">图像导航</h3>
+      <div className="navigator-header p-3 border-b border-gray-200">
+        <h3 className="text-lg font-semibold mb-2">图像导航</h3>
 
         {/* 序列选择 */}
         {sequences.length > 0 && (
@@ -61,12 +61,12 @@ function ImageNavigator({
         )}
       </div>
 
-      <div className="navigator-content flex-1 overflow-y-auto p-4">
+      <div className="navigator-content flex-1 overflow-y-auto p-3">
         {selectedSequence ? (
           <>
             {/* 序列信息 */}
-            <div className="sequence-info mb-4">
-              <h3 className="text-lg font-semibold mb-2">序列信息</h3>
+            <div className="sequence-info mb-3">
+              <h3 className="text-lg font-semibold mb-1">序列信息</h3>
               <div className="text-sm text-gray-600">
                 <div>模态: {selectedSequence.modality}</div>
                 <div>序列描述: {selectedSequence.seriesDescription}</div>
@@ -77,8 +77,8 @@ function ImageNavigator({
             </div>
 
             {/* 图像导航滑块 */}
-            <div className="image-slider-section mt-6">
-              <h3 className="text-lg font-semibold mb-4">图像导航</h3>
+            <div className="image-slider-section mt-3">
+              <h3 className="text-lg font-semibold mb-2">图像导航</h3>
 
               {/* 滑块主体 */}
               <div className="slider-container relative">
@@ -128,7 +128,7 @@ function ImageNavigator({
                 </div>
 
                 {/* 位置信息 */}
-                <div className="position-info flex justify-between text-sm text-gray-600 mt-3">
+                <div className="position-info flex justify-between text-sm text-gray-600 mt-2">
                   <span className="flex items-center gap-2">
                     <span className="font-medium text-blue-600">图像 {currentImageIndex + 1}</span>
                     <span className="text-gray-400">/</span>
