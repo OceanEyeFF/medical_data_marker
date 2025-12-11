@@ -115,10 +115,14 @@ function DicomViewer({
         const element = elementRef.current;
         const rect = element.getBoundingClientRect();
         console.log('[DicomViewer] 容器尺寸:', { width: rect.width, height: rect.height });
+        console.log('[DicomViewer] 传入的height prop:', height);
+        console.log('[DicomViewer] 父容器:', element.parentElement);
+        console.log('[DicomViewer] 父容器尺寸:', element.parentElement?.getBoundingClientRect());
 
         if (rect.width < 100 || rect.height < 100) {
           const errorMsg = `视口尺寸过小 (${Math.round(rect.width)}x${Math.round(rect.height)}像素)，无法渲染图像。最小需要 100x100 像素。`;
           console.error('[DicomViewer]', errorMsg);
+          console.error('[DicomViewer] 容器样式:', window.getComputedStyle(element));
           setRenderError(errorMsg);
           setLoading(false);
           return;
@@ -187,9 +191,22 @@ function DicomViewer({
 
         // 🚀 阶段1修改：调用resize重新计算尺寸（响应式布局支持）
         console.log('[DicomViewer] 调用resize重新计算尺寸');
+        console.log('[DicomViewer] resize前容器尺寸:', elementRef.current?.getBoundingClientRect());
         if (renderingEngineRef.current) {
           renderingEngineRef.current.resize(true, true);
+          console.log('[DicomViewer] resize后容器尺寸:', elementRef.current?.getBoundingClientRect());
         }
+
+        // 🔍 调试：延时再次检查容器尺寸（给DOM时间更新）
+        setTimeout(() => {
+          const rect = elementRef.current?.getBoundingClientRect();
+          console.log('[DicomViewer] 延时100ms后容器尺寸:', rect);
+          if (renderingEngineRef.current && rect && rect.height > 0) {
+            console.log('[DicomViewer] 延时调用resize');
+            renderingEngineRef.current.resize(true, true);
+            console.log('[DicomViewer] 延时resize后尺寸:', elementRef.current?.getBoundingClientRect());
+          }
+        }, 100);
 
         // 预加载图像到缓存（提高交互响应性）
         for (let i = 0; i < displayImageIds.length; i++) {
