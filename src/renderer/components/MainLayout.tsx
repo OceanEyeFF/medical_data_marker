@@ -639,8 +639,8 @@ function MainLayout() {
               onImageIndexChange={handleImageIndexChange}
             />
           )}
-          {/* ✨ 预留区域 - 未来扩展 */}
-          {sequences.length > 0 && (
+          {/* ✨ 预留区域 - 未来扩展 (已隐藏以释放空间) */}
+          {sequences.length > 0 && false && (
             <div className="future-extension-panel h-[100px] bg-gray-50 border-t border-gray-200 p-3">
               <div className="text-xs text-gray-500 text-center">
                 图像工具/参数面板预留区域 (即将推出)
