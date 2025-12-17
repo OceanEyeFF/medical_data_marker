@@ -17,6 +17,21 @@ import {
 import { FileSystemService } from './fileSystemService.js';
 
 /**
+ * 转换日志条目接口
+ */
+interface ConversionLogEntry {
+  id: string;
+  timestamp: Date;
+  casePath: string;
+  originalFormat: 'standard' | 'minimal';
+  convertedFields: string[];
+  warnings: string[];
+  success: boolean;
+  backupPath?: string;
+  userAction?: 'auto' | 'manual';
+}
+
+/**
  * 病例标注服务类
  */
 export class CaseAnnotationService {
@@ -1024,21 +1039,6 @@ export class CaseAnnotationService {
    */
   private generateId(): string {
     return `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-  }
-
-  /**
-   * 转换日志条目接口
-   */
-  private interface ConversionLogEntry {
-    id: string;
-    timestamp: Date;
-    casePath: string;
-    originalFormat: 'standard' | 'minimal';
-    convertedFields: string[];
-    warnings: string[];
-    success: boolean;
-    backupPath?: string;
-    userAction?: 'auto' | 'manual';
   }
 
   /**
