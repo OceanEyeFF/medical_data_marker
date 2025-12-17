@@ -84,9 +84,16 @@ function FileBrowser({
     }
   };
 
-  const handleSelectDir = (modality: ModalityDirectory, dirId: string, index: number) => {
-    setSelectedModality(modality);
-    onSelectDirectory(modality, dirId);
+  const handleSelectDir = async (modality: ModalityDirectory, dirId: string, index: number) => {
+    try {
+      // 设置模态（只有当模态真正变化时才清空数据）
+      setSelectedModality(modality);
+
+      // 调用onSelectDirectory，加载新数据
+      await onSelectDirectory(modality, dirId);
+    } catch (error) {
+      console.error('[FileBrowser] 目录选择失败:', error);
+    }
   };
 
   // ✨ 标注文件检测函数

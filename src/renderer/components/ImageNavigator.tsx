@@ -30,17 +30,14 @@ function ImageNavigator({
   };
 
   return (
-    <div className="image-navigator bg-gray-50 border-t border-gray-200 h-[240px] flex flex-col">
-      {/* ✨ 阶段4: 布局优化 - 高度从256px调整为400px */}
-      <div className="navigator-header p-3 border-b border-gray-200">
-        <h3 className="text-lg font-semibold mb-2">图像导航</h3>
+    <div className="image-navigator bg-gray-50 border-t border-gray-200 h-[150px] flex flex-col">
+      {/* ✨ 阶段4: 布局优化 - 高度压缩以释放DICOM查看器空间 */}
+      <div className="navigator-header p-2 border-b border-gray-200">
+        <h3 className="text-sm font-semibold">图像导航</h3>
 
         {/* 序列选择 */}
         {sequences.length > 0 && (
-          <div className="sequence-selector mb-3">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              选择序列
-            </label>
+          <div className="sequence-selector mb-2">
             <select
               value={selectedSequence?.seriesUID || ''}
               onChange={(e) => {
@@ -49,11 +46,11 @@ function ImageNavigator({
                   handleSequenceSelect(sequence);
                 }
               }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               {sequences.map((sequence) => (
                 <option key={sequence.seriesUID} value={sequence.seriesUID}>
-                  {sequence.seriesDescription} ({sequence.modality}) - {sequence.images.length} 图像
+                  {sequence.seriesDescription} ({sequence.modality})
                 </option>
               ))}
             </select>
@@ -61,24 +58,12 @@ function ImageNavigator({
         )}
       </div>
 
-      <div className="navigator-content flex-1 overflow-y-auto p-3">
+      <div className="navigator-content flex-1 overflow-y-auto p-2">
         {selectedSequence ? (
           <>
-            {/* 序列信息 */}
-            <div className="sequence-info mb-3">
-              <h3 className="text-lg font-semibold mb-1">序列信息</h3>
-              <div className="text-sm text-gray-600">
-                <div>模态: {selectedSequence.modality}</div>
-                <div>序列描述: {selectedSequence.seriesDescription}</div>
-                <div>
-                  图像数量: {selectedSequence.images.length}
-                </div>
-              </div>
-            </div>
-
             {/* 图像导航滑块 */}
-            <div className="image-slider-section mt-3">
-              <h3 className="text-lg font-semibold mb-2">图像导航</h3>
+            <div className="image-slider-section mt-1">
+              <h3 className="text-sm font-semibold mb-1">图像 {currentImageIndex + 1}</h3>
 
               {/* 滑块主体 */}
               <div className="slider-container relative">
@@ -88,11 +73,11 @@ function ImageNavigator({
                   max={selectedSequence.images.length - 1}
                   value={currentImageIndex}
                   onChange={(e) => handleImageSelect(Number(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer
-                             [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5
+                  className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer
+                             [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4
                              [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-500 [&::-webkit-slider-thumb]:cursor-pointer
                              [&::-webkit-slider-thumb]:hover:bg-blue-600 [&::-webkit-slider-thumb]:transition-all
-                             [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full
+                             [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full
                              [&::-moz-range-thumb]:bg-blue-500 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:border-0"
                   style={{
                     background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${(currentImageIndex / (selectedSequence.images.length - 1)) * 100}%, #e5e7eb ${(currentImageIndex / (selectedSequence.images.length - 1)) * 100}%, #e5e7eb 100%)`
@@ -128,18 +113,11 @@ function ImageNavigator({
                 </div>
 
                 {/* 位置信息 */}
-                <div className="position-info flex justify-between text-sm text-gray-600 mt-2">
-                  <span className="flex items-center gap-2">
+                <div className="position-info flex justify-between text-xs text-gray-600 mt-1">
+                  <span className="flex items-center gap-1">
                     <span className="font-medium text-blue-600">图像 {currentImageIndex + 1}</span>
                     <span className="text-gray-400">/</span>
                     <span>{selectedSequence.images.length}</span>
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    {selectedSequence.images[currentImageIndex]?.metadata.instanceNumber ? (
-                      <>实例 #{selectedSequence.images[currentImageIndex].metadata.instanceNumber}</>
-                    ) : (
-                      '无实例号'
-                    )}
                   </span>
                 </div>
               </div>

@@ -45,6 +45,18 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
   const [highValueImages, setHighValueImages] = useState<string[]>([]);
   const [content, setContent] = useState<Record<string, any>>({});
 
+  // ======================================
+  // [JSON Extension隐藏开关]
+  // ======================================
+  // 隐藏原因: 简化右侧标注面板，聚焦核心功能（Findings/Diagnosis/ExtraInfo/HighValuePictures）
+  // 功能价值: JSON模块提供基于Schema的动态表单，支持扩展字段配置和数据验证
+  // 当前状态: Findings+Diagnosis+OtherInfo+HighValuePictures已足够满足标注需求
+  // 组件依赖: ContentExtension → JsonEditorWrapper（基于@json-editor/json-editor）
+  // 数据流: Findings → Diagnosis → ExtraInfo → HighValueImages → [JSON扩展字段]
+  // 恢复方法: 将 hideJsonExtension 设为 false 即可恢复所有扩展字段功能
+  // ======================================
+  const hideJsonExtension = true;
+
   // UI state
   const [isDirty, setIsDirty] = useState(false);
   const [isValid, setIsValid] = useState(false);
@@ -363,8 +375,22 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
           readonly={readonly}
         />
 
-        {/* 扩展内容 (JSON Editor) */}
-        {currentConfig?.schema && (
+        {/* ======================================
+             [已隐藏] 扩展内容 (JSON Editor)
+             用途: 基于currentConfig.schema动态生成扩展字段表单
+             组件: ContentExtension → JsonEditorWrapper（基于@json-editor/json-editor）
+             功能:
+               - 支持自定义标注数据结构
+               - 基于JSON Schema动态表单生成
+               - 提供JSON编辑器界面和数据验证
+               - 可折叠显示，默认collapsed=true
+             价值: 允许高级用户自定义扩展字段，满足特殊标注需求
+             数据流: Findings → Diagnosis → ExtraInfo → HighValueImages → [JSON扩展字段]
+             触发条件: currentConfig?.schema 存在时显示扩展字段编辑器
+             隐藏原因: 当前使用固定字段（Findings/Diagnosis/ExtraInfo/HighValuePictures）已足够
+             未来恢复: 将 hideJsonExtension 设为 false
+             ====================================== */}
+        {!hideJsonExtension && currentConfig?.schema && (
           <ContentExtension
             schema={currentConfig.schema}
             value={content}

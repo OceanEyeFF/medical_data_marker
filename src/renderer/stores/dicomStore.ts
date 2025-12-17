@@ -88,9 +88,20 @@ export const useDicomStore = create<DicomState>((set, get) => ({
   setModalityDirectories: (dirs) => set({ modalityDirectories: dirs }),
 
   setSelectedModality: (modality) => {
+    const current = get();
+    const oldModalityType = current.selectedModality?.modalityType;
+    const newModalityType = modality?.modalityType;
+
     set({ selectedModality: modality });
-    // 清空相关数据
-    set({ sequences: [], selectedSequence: null, currentImage: null });
+
+    // 只有当模态真正变化时才清空数据
+    if (oldModalityType !== newModalityType) {
+      console.log('[DicomStore] 模态变化，清空数据', {
+        oldModality: oldModalityType,
+        newModality: newModalityType
+      });
+      set({ sequences: [], selectedSequence: null, currentImage: null });
+    }
   },
 
   setSelectedDirId: (dirId) => {
@@ -100,15 +111,32 @@ export const useDicomStore = create<DicomState>((set, get) => ({
   },
 
   setSequences: (sequences) => {
-    set({ sequences });
-    // 自动选择第一个序列
-    if (sequences.length > 0) {
-      set({ selectedSequence: sequences[0], currentImageIndex: 0 });
-      if (sequences[0].images.length > 0) {
-        set({ currentImage: sequences[0].images[0] });
+    const { selectedSequence: current } = get();
+
+    // 智能更新：仅在序列真正变化时才重置selectedSequence
+    const firstSequence = sequences.length > 0 ? sequences[0] : null;
+
+    // 检查是否真的需要更新selectedSequence
+    const shouldUpdateSelectedSequence =
+      !current || // 当前没有选中序列
+      !firstSequence || // 新序列为空
+      current.seriesUID !== firstSequence.seriesUID; // 序列UID变化
+
+    if (shouldUpdateSelectedSequence) {
+      set({
+        sequences,
+        selectedSequence: firstSequence,
+        currentImageIndex: 0
+      });
+
+      if (firstSequence?.images && firstSequence.images.length > 0) {
+        set({ currentImage: firstSequence.images[0] });
+      } else {
+        set({ currentImage: null });
       }
     } else {
-      set({ selectedSequence: null, currentImage: null });
+      // 仅更新sequences数组，保持selectedSequence不变
+      set({ sequences });
     }
   },
 

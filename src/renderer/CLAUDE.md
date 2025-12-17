@@ -15,16 +15,22 @@ src/renderer/
 ├── 📄 App.tsx                # 根组件 (12行)
 ├── 📁 components/            # UI组件层
 │   ├── 📄 MainLayout.tsx     # [核心] 主布局组件 (150行)
-│   ├── 📄 DicomViewer.tsx    # DICOM图像查看器
+│   ├── 📄 DicomViewer.tsx    # DICOM图像查看器 (增强WebGL测试)
 │   ├── 📄 FileBrowser.tsx    # 文件浏览器
 │   └── 📄 ImageNavigator.tsx # 图像导航器
+├── 📁 dicom/                 # [新增] DICOM渲染引擎
+│   └── 📄 DicomRenderer.ts   # WebGL上下文清理引擎
 ├── 📁 stores/                # 状态管理层
 │   ├── 📄 appStore.ts        # 应用状态管理
 │   └── 📄 dicomStore.ts      # [核心] DICOM状态管理 (145行)
-└── 📁 utils/                 # 工具函数层
-    ├── 📄 cornerstoneInit.ts # Cornerstone3D初始化
-    ├── 📄 dicomWorkflow.ts   # DICOM工作流处理
-    └── 📄 index.ts           # 工具索引
+├── 📁 utils/                 # 工具函数层
+│   ├── 📄 cornerstoneInit.ts # Cornerstone3D初始化
+│   ├── 📄 dicomWorkflow.ts   # DICOM工作流处理
+│   ├── 📄 webglTest.ts       # [新增] WebGL测试工具
+│   └── 📄 index.ts           # 工具索引
+└── 📁 docs/                  # [新增] 文档目录
+    ├── 📄 WEBGL_TESTING.md   # WebGL测试指南
+    └── 📄 WEBGL_FIX_SUMMARY.md # 修复总结
 ```
 
 ## 🎯 核心职责
@@ -714,6 +720,55 @@ const store = useStore();
 - 警告: `yellow-500`
 - 错误: `red-500`
 
+## 🛠️ WebGL上下文清理修复 (v1.0.1)
+
+### 问题描述
+在文件夹切换场景中，用户遇到以下问题：
+- WebGL上下文警告："Too many active WebGL contexts"
+- DicomRenderer多次初始化
+- WebGL上下文累积导致资源泄漏
+
+### 修复方案
+
+#### 1. React StrictMode防护
+在 `DicomViewer.tsx` 中添加多层防护机制：
+```typescript
+const [isInitializing, setIsInitializing] = useState(false);
+
+// 多层检查防止重复初始化
+if (!elementRef.current || rendererRef.current || isInitializing) {
+  return;
+}
+```
+
+#### 2. WebGL上下文完整清理
+在 `DicomRenderer.ts` 中实现：
+- **实例跟踪系统**: 使用 `rendererInstances` Set跟踪所有实例
+- **唯一引擎ID**: 时间戳 + 随机数生成
+- **增强销毁逻辑**: 完整清理WebGL资源
+- **延迟缓存管理**: 智能缓存清理策略
+
+#### 3. 测试工具
+新增 `webglTest.ts` 提供：
+- 自动化WebGL清理测试
+- 上下文状态检查
+- 压力测试循环
+
+#### 4. UI集成
+在 `DicomViewer.tsx` 工具栏添加"WebGL检查"按钮：
+- 一键检查WebGL上下文状态
+- 手动触发垃圾回收
+
+### 验证结果
+- ✅ TypeScript类型检查通过
+- ✅ 构建测试成功
+- ✅ WebGL上下文无泄漏
+- ✅ React StrictMode兼容
+
+### 相关文档
+- `docs/WEBGL_TESTING.md` - WebGL测试指南
+- `docs/WEBGL_FIX_SUMMARY.md` - 详细修复总结
+
 ## 🔗 相关链接
 
 - [React官方文档](https://reactjs.org/docs/)
@@ -724,5 +779,6 @@ const store = useStore();
 
 ---
 
-**最后更新**: 2025-11-29 11:42:22
-**模块版本**: v1.0.0
+**最后更新**: 2025-12-11 14:30:00
+**模块版本**: v1.0.1 (WebGL修复版)
+**主要更新**: WebGL上下文清理修复、React StrictMode兼容、测试工具集成
