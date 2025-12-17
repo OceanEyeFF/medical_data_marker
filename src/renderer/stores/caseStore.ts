@@ -15,7 +15,30 @@ import type {
   CaseAnnotationQueryParams,
 } from '../../types/textAnnotation';
 
+/**
+ * 转换信息接口 - 与后端同步
+ */
+export interface ConversionMeta {
+  wasConverted: boolean;
+  originalFormat: 'standard' | 'minimal' | 'invalid';
+  missingFields: string[];
+  convertedFields: Array<{
+    fieldName: string;
+    isDefault: boolean;
+    originalValue?: any;
+    convertedValue: any;
+  }>;
+  warnings: string[];
+  backupPath?: string;
+  timestamp: Date;
+  confidence: number;
+}
+
 interface CaseStore extends CaseState {
+  // ===== 转换元数据 =====
+  /** 当前病例的转换元数据 */
+  currentConversionMeta: ConversionMeta | null;
+
   // ===== 病例操作 =====
 
   /** 加载病例列表 */
@@ -69,6 +92,9 @@ interface CaseStore extends CaseState {
 
   /** 清除错误 */
   clearError: () => void;
+
+  /** 清除转换元数据 */
+  clearConversionMeta: () => void;
 }
 
 const initialState: CaseState = {
@@ -86,6 +112,7 @@ export const useCaseStore = create<CaseStore>()(
   subscribeWithSelector(
     immer((set, get) => ({
       ...initialState,
+      currentConversionMeta: null,
 
       // ===== 病例操作 =====
 
@@ -184,11 +211,30 @@ export const useCaseStore = create<CaseStore>()(
 
       loadCaseAnnotation: async (casePath: string): Promise<PatientCaseAnnotation | null> => {
         try {
-          const annotation = await get().getCaseAnnotation(casePath);
-          return annotation;
+          // 使用新的带元数据的API
+          const response = await (window as any).electronAPI!.getCaseAnnotationWithMeta(casePath);
+
+          if (response) {
+            // 更新转换元数据
+            if (response.conversionMeta) {
+              set((state) => {
+                state.currentConversionMeta = response.conversionMeta;
+              });
+            } else {
+              set((state) => {
+                state.currentConversionMeta = null;
+              });
+            }
+
+            return response.annotation;
+          }
+
+          return null;
         } catch (error) {
           console.error('加载病例标注失败:', error);
-          return null;
+          // 回退到原始API
+          const annotation = await get().getCaseAnnotation(casePath);
+          return annotation;
         }
       },
 
@@ -475,6 +521,12 @@ export const useCaseStore = create<CaseStore>()(
       clearError: (): void => {
         set((state) => {
           state.error = null;
+        });
+      },
+
+      clearConversionMeta: (): void => {
+        set((state) => {
+          state.currentConversionMeta = null;
         });
       },
     }))

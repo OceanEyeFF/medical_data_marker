@@ -14,7 +14,9 @@ import ExtraInfoTags from './ExtraInfoTags';
 import HighValueImageSelector from './HighValueImageSelector';
 import ContentExtension from './ContentExtension';
 import FormActions from './FormActions';
+import ConversionNotice from './ConversionNotice';
 import type { PatientCaseAnnotation, FormValidationError } from '../../types/textAnnotation';
+import type { ConversionInfo } from './ConversionNotice';
 
 export interface CaseAnnotationFormProps {
   casePath?: string;
@@ -34,7 +36,13 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
   className = ''
 }) => {
   // Store hooks
-  const { currentCaseAnnotation, saveCaseAnnotation, loadCaseAnnotation } = useCaseStore();
+  const {
+    currentCaseAnnotation,
+    saveCaseAnnotation,
+    loadCaseAnnotation,
+    currentConversionMeta,
+    clearConversionMeta
+  } = useCaseStore();
   const { configs, currentConfig, selectConfig } = useConfigStore();
   const { currentImage } = useDicomStore();
 
@@ -341,6 +349,15 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
             ))}
           </ul>
         </div>
+      )}
+
+      {/* JSON格式转换提示 */}
+      {currentConversionMeta && (
+        <ConversionNotice
+          conversionInfo={currentConversionMeta as ConversionInfo}
+          onDismiss={clearConversionMeta}
+          dismissible={true}
+        />
       )}
 
       {/* 表单内容区 - 可滚动 */}

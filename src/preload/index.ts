@@ -84,6 +84,7 @@ interface ElectronAPI {
   // Case annotation operations (case-level - Stage 3)
   createCaseAnnotation: (casePath: string, request: any) => Promise<any>;
   getCaseAnnotation: (casePath: string) => Promise<any>;
+  getCaseAnnotationWithMeta: (casePath: string) => Promise<any>;
   updateCaseAnnotation: (casePath: string, updates: any) => Promise<any>;
   deleteCaseAnnotation: (casePath: string) => Promise<void>;
   scanCases: (rootPath: string) => Promise<any[]>;
@@ -164,6 +165,7 @@ try {
     // Case annotation operations (case-level - Stage 3)
     createCaseAnnotation: createIPCHandler('case:createAnnotation'),
     getCaseAnnotation: createIPCHandler('case:getAnnotation'),
+    getCaseAnnotationWithMeta: createIPCHandler('case:getAnnotationWithMeta'),
     updateCaseAnnotation: createIPCHandler('case:updateAnnotation'),
     deleteCaseAnnotation: createIPCHandler('case:deleteAnnotation'),
     scanCases: createIPCHandler('case:scanCases'),

@@ -604,6 +604,129 @@ export class JsonCompatibilityService {
     console.log(`✅ 原始文件已备份至: ${backupFilePath}`);
     return backupFilePath;
   }
+
+  /**
+   * 从备份文件恢复原始数据
+   * @param backupFilePath 备份文件路径
+   * @returns 恢复结果
+   */
+  async restoreFromBackup(backupFilePath: string): Promise<{
+    success: boolean;
+    restoredPath: string;
+    error?: string;
+  }> {
+    try {
+      // 读取备份文件
+      const backupContent = await fs.readFile(backupFilePath, 'utf-8');
+      const backup = JSON.parse(backupContent);
+
+      if (!backup.originalFile || !backup.originalData) {
+        return {
+          success: false,
+          restoredPath: '',
+          error: '备份文件格式无效'
+        };
+      }
+
+      // 恢复原始数据
+      await fs.writeFile(
+        backup.originalFile,
+        JSON.stringify(backup.originalData, null, 2),
+        'utf-8'
+      );
+
+      console.log(`✅ 已从备份恢复: ${backup.originalFile}`);
+
+      return {
+        success: true,
+        restoredPath: backup.originalFile
+      };
+    } catch (error) {
+      return {
+        success: false,
+        restoredPath: '',
+        error: error instanceof Error ? error.message : '恢复失败'
+      };
+    }
+  }
+
+  /**
+   * 列出指定目录的所有备份文件
+   * @param casePath 病例目录路径
+   * @returns 备份文件列表
+   */
+  async listBackups(casePath: string): Promise<Array<{
+    filePath: string;
+    fileName: string;
+    backedUpAt: string;
+    originalFile: string;
+  }>> {
+    const backupDir = path.join(casePath, 'annotation_backups');
+
+    try {
+      const files = await fs.readdir(backupDir);
+      const backups: Array<{
+        filePath: string;
+        fileName: string;
+        backedUpAt: string;
+        originalFile: string;
+      }> = [];
+
+      for (const file of files) {
+        if (file.endsWith('.json')) {
+          try {
+            const filePath = path.join(backupDir, file);
+            const content = await fs.readFile(filePath, 'utf-8');
+            const backup = JSON.parse(content);
+
+            backups.push({
+              filePath,
+              fileName: file,
+              backedUpAt: backup.backedUpAt || 'unknown',
+              originalFile: backup.originalFile || 'unknown'
+            });
+          } catch {
+            // 跳过无法解析的文件
+          }
+        }
+      }
+
+      // 按时间降序排列
+      return backups.sort((a, b) =>
+        new Date(b.backedUpAt).getTime() - new Date(a.backedUpAt).getTime()
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * 清理旧备份文件（保留最近N个）
+   * @param casePath 病例目录路径
+   * @param keepCount 保留数量（默认5个）
+   */
+  async cleanupOldBackups(casePath: string, keepCount: number = 5): Promise<number> {
+    const backups = await this.listBackups(casePath);
+
+    if (backups.length <= keepCount) {
+      return 0;
+    }
+
+    const toDelete = backups.slice(keepCount);
+    let deletedCount = 0;
+
+    for (const backup of toDelete) {
+      try {
+        await fs.unlink(backup.filePath);
+        deletedCount++;
+        console.log(`🗑️ 已删除旧备份: ${backup.fileName}`);
+      } catch {
+        // 忽略删除失败
+      }
+    }
+
+    return deletedCount;
+  }
 }
 
 // 导出默认实例

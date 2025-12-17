@@ -32,6 +32,51 @@ interface ConversionLogEntry {
 }
 
 /**
+ * 转换信息接口 - 用于前端显示
+ */
+export interface ConversionMeta {
+  /** 是否进行了转换 */
+  wasConverted: boolean;
+
+  /** 原始格式类型 */
+  originalFormat: 'standard' | 'minimal' | 'invalid';
+
+  /** 缺失的字段列表 */
+  missingFields: string[];
+
+  /** 转换后填充的字段 */
+  convertedFields: Array<{
+    fieldName: string;
+    isDefault: boolean;
+    originalValue?: any;
+    convertedValue: any;
+  }>;
+
+  /** 警告信息 */
+  warnings: string[];
+
+  /** 备份文件路径 */
+  backupPath?: string;
+
+  /** 转换时间戳 */
+  timestamp: Date;
+
+  /** 检测置信度 */
+  confidence: number;
+}
+
+/**
+ * 病例标注响应（包含元数据）
+ */
+export interface CaseAnnotationResponse {
+  /** 标注数据 */
+  annotation: PatientCaseAnnotation | null;
+
+  /** 转换元数据 */
+  conversionMeta?: ConversionMeta;
+}
+
+/**
  * 病例标注服务类
  */
 export class CaseAnnotationService {
@@ -105,6 +150,132 @@ export class CaseAnnotationService {
     } catch (error) {
       console.error('获取病例标注失败:', error);
       return null;
+    }
+  }
+
+  /**
+   * 获取病例标注（包含转换元数据）
+   * 用于前端显示转换状态提示
+   */
+  async getCaseAnnotationWithMeta(casePath: string): Promise<CaseAnnotationResponse> {
+    try {
+      const annotationFilePath = path.join(casePath, 'annotation.json');
+
+      // 检查文件是否存在
+      try {
+        await fs.access(annotationFilePath);
+      } catch {
+        return { annotation: null };
+      }
+
+      // 读取原始JSON
+      const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
+      const rawData = JSON.parse(fileContent);
+
+      // 导入JSON兼容性服务
+      const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
+
+      // 格式检测
+      const detection = jsonCompatibilityService.detectJsonFormat(rawData);
+
+      // 标准格式直接返回
+      if (detection.format === 'standard') {
+        const annotation = rawData as PatientCaseAnnotation;
+        annotation.createdAt = new Date(annotation.createdAt);
+        annotation.updatedAt = new Date(annotation.updatedAt);
+
+        // 更新缓存
+        this.annotationsCache.set(casePath, annotation);
+
+        return {
+          annotation,
+          conversionMeta: {
+            wasConverted: false,
+            originalFormat: 'standard',
+            missingFields: [],
+            convertedFields: [],
+            warnings: [],
+            timestamp: new Date(),
+            confidence: detection.confidence
+          }
+        };
+      }
+
+      // 需要转换的格式
+      if (detection.format === 'minimal') {
+        const conversion = await jsonCompatibilityService.convertToStandard(
+          rawData,
+          casePath,
+          detection
+        );
+
+        if (conversion.success) {
+          // 备份原始文件
+          const backupPath = await jsonCompatibilityService.backupOriginalFile(
+            annotationFilePath,
+            rawData
+          );
+
+          // 保存转换后的数据到文件
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(conversion.converted, null, 2),
+            'utf-8'
+          );
+
+          // 记录转换日志
+          this.logConversion({
+            id: this.generateId(),
+            timestamp: new Date(),
+            casePath,
+            originalFormat: 'minimal',
+            convertedFields: conversion.convertedFields.map(f => f.fieldName),
+            warnings: conversion.warnings,
+            success: true,
+            backupPath,
+            userAction: 'auto'
+          });
+
+          // 处理日期字段
+          const convertedData = conversion.converted;
+          convertedData.createdAt = new Date(convertedData.createdAt);
+          convertedData.updatedAt = new Date(convertedData.updatedAt);
+
+          // 更新缓存
+          this.annotationsCache.set(casePath, convertedData);
+
+          return {
+            annotation: convertedData,
+            conversionMeta: {
+              wasConverted: true,
+              originalFormat: 'minimal',
+              missingFields: detection.missingFields,
+              convertedFields: conversion.convertedFields,
+              warnings: conversion.warnings,
+              backupPath,
+              timestamp: conversion.timestamp,
+              confidence: detection.confidence
+            }
+          };
+        }
+      }
+
+      // 无效格式
+      return {
+        annotation: null,
+        conversionMeta: {
+          wasConverted: false,
+          originalFormat: 'invalid',
+          missingFields: detection.missingFields,
+          convertedFields: [],
+          warnings: ['JSON格式无效，缺少必要字段：findings 和 diagnosis'],
+          timestamp: new Date(),
+          confidence: detection.confidence
+        }
+      };
+    } catch (error) {
+      console.error('获取病例标注失败:', error);
+      return { annotation: null };
     }
   }
 
