@@ -18,12 +18,28 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
 }) => {
   const { configs, currentConfig, loadConfigs, createConfig, updateConfig, selectConfig } = useConfigStore();
 
-  // 本地状态
+  // ======================================
+  // [JSON Template隐藏开关]
+  // ======================================
+  // 隐藏原因: 简化界面，释放右侧面板空间，提升DICOM查看器布局美观度
+  // 功能价值: 这些代码实现完整的AI训练数据标注模板管理功能，包括：
+  //   - 11个预设场景模板(病灶检测、器官分割、疾病分类等)
+  //   - 四字段Schema编辑器
+  //   - 模板保存/加载/管理功能
+  //   - 扩展字段动态配置
+  // 恢复方法: 将 hideJsonTemplate 设为 false 即可恢复所有功能
+  // ======================================
+  const hideJsonTemplate = true;
+
+  // 本地状态 - 仅在JSON Template功能启用时使用
   const [selectedTemplate, setSelectedTemplate] = useState<any>(null);
   const [configName, setConfigName] = useState('');
   const [configDescription, setConfigDescription] = useState('');
   const [extensionSchema, setExtensionSchema] = useState<Record<string, any>>({});
-  const [activeTab, setActiveTab] = useState<'templates' | 'editor' | 'configs'>('templates');
+  // 默认标签页根据是否隐藏JSON Template功能动态选择
+  const [activeTab, setActiveTab] = useState<'templates' | 'editor' | 'configs'>(
+    hideJsonTemplate ? 'configs' : 'templates'
+  );
 
   // 加载配置列表
   useEffect(() => {
@@ -125,78 +141,132 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
           </div>
         </div>
 
-        {/* 标签导航 */}
+        {/* 标签导航 - JSON Template相关标签页已条件隐藏 */}
         <div className="bg-white/60 backdrop-blur-sm border-b border-gray-200/50">
           <nav className="flex space-x-1 px-6">
-            <button
-              onClick={() => setActiveTab('templates')}
-              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
-                activeTab === 'templates'
-                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
-                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-lg">
-                  {activeTab === 'templates' ? '🎯' : '📖'}
+            {/* ======================================
+                 [已隐藏] AI训练模板库标签页
+                 用途: 提供11个AI训练场景的预设模板快速配置
+                 内容: TemplateLibrary组件，包含病灶检测、器官分割、疾病分类等模板
+                 价值: 大幅简化模板创建流程，提升用户效率
+                 隐藏原因: 当前阶段重点优化DICOM查看器空间，暂不需要此高级功能
+                 ====================================== */}
+            {!hideJsonTemplate && (
+              <button
+                onClick={() => setActiveTab('templates')}
+                className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
+                  activeTab === 'templates'
+                    ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                    : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="text-lg">
+                    {activeTab === 'templates' ? '🎯' : '📖'}
+                  </span>
+                  AI训练模板库
                 </span>
-                AI训练模板库
-              </span>
-              {activeTab === 'templates' && (
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('editor')}
-              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
-                activeTab === 'editor'
-                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
-                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-lg">
-                  {activeTab === 'editor' ? '✏️' : '📝'}
+                {activeTab === 'templates' && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+                )}
+              </button>
+            )}
+
+            {/* ======================================
+                 [已隐藏] 四字段编辑器标签页
+                 用途: 配置AI训练数据的标注字段结构
+                 内容: ExtensionSchemaEditor组件，支持动态字段配置
+                 价值: 允许用户自定义标注数据的结构，支持复杂标注需求
+                 隐藏原因: 当前阶段使用固定字段配置，暂不需要动态配置
+                 ====================================== */}
+            {!hideJsonTemplate && (
+              <button
+                onClick={() => setActiveTab('editor')}
+                className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
+                  activeTab === 'editor'
+                    ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                    : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="text-lg">
+                    {activeTab === 'editor' ? '✏️' : '📝'}
+                  </span>
+                  四字段编辑器
                 </span>
-                四字段编辑器
-              </span>
-              {activeTab === 'editor' && (
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('configs')}
-              className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
-                activeTab === 'configs'
-                  ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
-                  : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-lg">
-                  {activeTab === 'configs' ? '📋' : '📄'}
+                {activeTab === 'editor' && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+                )}
+              </button>
+            )}
+
+            {/* ======================================
+                 [已隐藏] 已保存配置标签页
+                 用途: 管理已保存的AI训练模板配置
+                 内容: 配置列表展示，支持选择、删除、编辑操作
+                 价值: 支持模板复用，避免重复配置，提升工作效率
+                 隐藏原因: 当前阶段模板数量少，暂不需要复杂的管理功能
+                 ====================================== */}
+            {!hideJsonTemplate && (
+              <button
+                onClick={() => setActiveTab('configs')}
+                className={`group relative py-4 px-6 font-semibold text-sm transition-all duration-300 rounded-t-lg ${
+                  activeTab === 'configs'
+                    ? 'text-white bg-gradient-to-r from-blue-500 to-purple-600 shadow-lg shadow-blue-500/30'
+                    : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50/50'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="text-lg">
+                    {activeTab === 'configs' ? '📋' : '📄'}
+                  </span>
+                  已保存配置
+                  <span className="ml-2 px-2 py-0.5 bg-gradient-to-r from-blue-400 to-purple-500 text-white text-xs rounded-full">
+                    {configs.length}
+                  </span>
                 </span>
-                已保存配置
-                <span className="ml-2 px-2 py-0.5 bg-gradient-to-r from-blue-400 to-purple-500 text-white text-xs rounded-full">
-                  {configs.length}
-                </span>
-              </span>
-              {activeTab === 'configs' && (
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
-              )}
-            </button>
+                {activeTab === 'configs' && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-t-lg"></div>
+                )}
+              </button>
+            )}
           </nav>
         </div>
 
-        {/* 内容区域 */}
+        {/* 内容区域 - JSON Template相关内容已条件隐藏 */}
         <div className="p-8 bg-white/40 backdrop-blur-sm">
-          {activeTab === 'templates' && (
+          {/* ======================================
+               [已隐藏] AI训练模板库内容区域
+               组件: TemplateLibrary
+               功能: 展示11个预设模板，支持分类筛选（病灶检测/器官分割/疾病分类/其他场景）
+               模板列表:
+                 - 病灶检测: 结节检测、肿块检测、炎症检测
+                 - 器官分割: 肝脏分割、心脏分割、肾脏分割
+                 - 疾病分类: 良恶性分类、严重程度分级、正常异常识别
+                 - 其他场景: 多任务学习、时序分析
+               价值: 提供即用型模板，大幅减少配置时间
+               隐藏原因: 当前阶段重点优化DICOM查看器空间，暂不需要复杂的模板选择功能
+               恢复方法: 将 hideJsonTemplate 设为 false
+               ====================================== */}
+          {!hideJsonTemplate && activeTab === 'templates' && (
             <TemplateLibrary
               onSelectTemplate={handleTemplateSelect}
             />
           )}
 
-          {activeTab === 'editor' && (
+          {/* ======================================
+               [已隐藏] 四字段编辑器内容区域
+               组件: ExtensionSchemaEditor
+               功能: 动态配置AI训练数据的标注字段结构
+               包含:
+                 - 基本信息配置（模板名称、应用场景）
+                 - Schema编辑器（动态字段配置）
+                 - 保存/重置操作
+               价值: 支持自定义标注数据结构，满足不同AI训练场景需求
+               隐藏原因: 当前阶段使用固定字段配置，暂不需要动态Schema编辑
+               恢复方法: 将 hideJsonTemplate 设为 false
+               ====================================== */}
+          {!hideJsonTemplate && activeTab === 'editor' && (
             <div className="space-y-8">
               {/* 基本信息 */}
               <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow-lg border border-gray-200/50">
@@ -263,7 +333,19 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
             </div>
           )}
 
-          {activeTab === 'configs' && (
+          {/* ======================================
+               [已隐藏] 已保存配置内容区域
+               功能: 管理已保存的AI训练模板配置列表
+               包含:
+                 - 空状态展示（暂无模板时的友好提示）
+                 - 配置卡片列表（网格布局展示所有保存的模板）
+                 - 当前选中状态标识
+                 - 配置详情展示（名称、描述、更新时间）
+               价值: 支持模板复用，避免重复配置，大幅提升工作效率
+               隐藏原因: 当前阶段模板数量少，暂不需要复杂的管理功能
+               未来恢复: 将 hideJsonTemplate 设为 false 即可恢复显示
+               ====================================== */}
+          {!hideJsonTemplate && activeTab === 'configs' && (
             <div className="space-y-4">
               {configs.length === 0 ? (
                 <div className="text-center py-16 bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50">
@@ -316,6 +398,27 @@ const ConfigManager: React.FC<ConfigManagerProps> = ({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ======================================
+               [JSON Template隐藏模式] 简化显示界面
+               当 hideJsonTemplate 为 true 时显示
+               目的: 保持ConfigManager组件的基本功能，同时隐藏复杂的JSON Template功能
+               内容: 友好的提示信息，说明当前状态和未来恢复方法
+               ====================================== */}
+          {hideJsonTemplate && (
+            <div className="text-center py-20 bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50">
+              <div className="text-7xl mb-6">🎯</div>
+              <h3 className="text-2xl font-bold text-gray-700 mb-4">配置中心已简化</h3>
+              <p className="text-gray-600 mb-6 max-w-md mx-auto leading-relaxed">
+                JSON Template功能已隐藏以优化界面布局和DICOM查看器空间。<br/>
+                未来如需使用AI训练模板功能，可轻松恢复。
+              </p>
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg text-sm">
+                <span>💡</span>
+                <span>提示：只需将 hideJsonTemplate 设为 false 即可恢复功能</span>
+              </div>
             </div>
           )}
         </div>
