@@ -435,22 +435,76 @@ export class CaseAnnotationService {
 
   /**
    * 从文件加载标注
+   * @param casePath 病例路径
+   * @param options 加载选项
+   * @returns 病例标注数据
    */
   private async loadAnnotationFromFile(
-    casePath: string
+    casePath: string,
+    options?: {
+      enableCompatibility?: boolean; // 默认true
+      autoConvert?: boolean;         // 默认true
+      backupOriginal?: boolean;      // 默认true
+    }
   ): Promise<PatientCaseAnnotation | null> {
     try {
       const annotationFilePath = path.join(casePath, 'annotation.json');
       const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
-      const annotation = JSON.parse(fileContent) as PatientCaseAnnotation;
+      const rawData = JSON.parse(fileContent);
 
-      // 转换日期字段
+      // 导入JSON兼容性服务
+      const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
+
+      // 1. 格式检测
+      const detection = jsonCompatibilityService.detectJsonFormat(rawData);
+
+      // 2. 兼容性处理
+      if (options?.enableCompatibility !== false && detection.format === 'minimal') {
+        // 自动转换
+        const conversion = await jsonCompatibilityService.convertToStandard(
+          rawData,
+          casePath,
+          detection
+        );
+
+        if (conversion.success) {
+          // 备份原始文件
+          if (options?.backupOriginal !== false) {
+            await jsonCompatibilityService.backupOriginalFile(annotationFilePath, rawData);
+          }
+
+          // 记录转换日志
+          this.logConversion({
+            id: this.generateId(),
+            timestamp: new Date(),
+            casePath,
+            originalFormat: 'minimal',
+            convertedFields: conversion.convertedFields.map(f => f.fieldName),
+            warnings: conversion.warnings,
+            success: true,
+            backupPath: path.join(casePath, 'annotation_backups'),
+            userAction: 'auto'
+          });
+
+          // 使用转换后的数据
+          const convertedData = conversion.converted;
+
+          // 转换日期字段
+          convertedData.createdAt = new Date(convertedData.createdAt);
+          convertedData.updatedAt = new Date(convertedData.updatedAt);
+
+          return convertedData;
+        }
+      }
+
+      // 3. 标准格式直接解析
+      const annotation = rawData as PatientCaseAnnotation;
       annotation.createdAt = new Date(annotation.createdAt);
       annotation.updatedAt = new Date(annotation.updatedAt);
 
       return annotation;
     } catch (error) {
-      // 文件不存在或解析失败
+      console.error('加载标注文件失败:', error);
       return null;
     }
   }
@@ -962,6 +1016,90 @@ export class CaseAnnotationService {
       }
     } catch {
       // 静默处理错误
+    }
+  }
+
+  /**
+   * 生成唯一ID
+   */
+  private generateId(): string {
+    return `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  }
+
+  /**
+   * 转换日志条目接口
+   */
+  private interface ConversionLogEntry {
+    id: string;
+    timestamp: Date;
+    casePath: string;
+    originalFormat: 'standard' | 'minimal';
+    convertedFields: string[];
+    warnings: string[];
+    success: boolean;
+    backupPath?: string;
+    userAction?: 'auto' | 'manual';
+  }
+
+  /**
+   * 记录转换日志
+   * @param entry 日志条目
+   */
+  private logConversion(entry: ConversionLogEntry): void {
+    const logFile = path.join(
+      process.env.HOME || process.env.USERPROFILE || '.',
+      '.medical-data-marker',
+      'logs',
+      'json_conversion.json'
+    );
+
+    // 异步写入日志
+    this.writeLogEntry(logFile, entry).catch(error => {
+      console.error('写入转换日志失败:', error);
+    });
+  }
+
+  /**
+   * 写入日志条目
+   * @param logFile 日志文件路径
+   * @param entry 日志条目
+   */
+  private async writeLogEntry(logFile: string, entry: ConversionLogEntry): Promise<void> {
+    try {
+      const logDir = path.dirname(logFile);
+      await fs.mkdir(logDir, { recursive: true });
+
+      let existingLogs: ConversionLogEntry[] = [];
+
+      try {
+        const logContent = await fs.readFile(logFile, 'utf-8');
+        existingLogs = JSON.parse(logContent);
+        if (!Array.isArray(existingLogs)) {
+          existingLogs = [];
+        }
+      } catch {
+        // 文件不存在或解析失败，使用空数组
+        existingLogs = [];
+      }
+
+      // 添加新日志
+      existingLogs.push(entry);
+
+      // 限制日志数量（保留最近1000条）
+      if (existingLogs.length > 1000) {
+        existingLogs = existingLogs.slice(-1000);
+      }
+
+      // 写入文件
+      await fs.writeFile(
+        logFile,
+        JSON.stringify(existingLogs, null, 2),
+        'utf-8'
+      );
+
+      console.log(`✅ 转换日志已记录: ${entry.casePath}`);
+    } catch (error) {
+      console.error('写入转换日志失败:', error);
     }
   }
 }
