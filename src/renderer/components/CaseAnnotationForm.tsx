@@ -41,7 +41,9 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
     saveCaseAnnotation,
     loadCaseAnnotation,
     currentConversionMeta,
-    clearConversionMeta
+    clearConversionMeta,
+    error,
+    clearError
   } = useCaseStore();
   const { configs, currentConfig, selectConfig } = useConfigStore();
   const { currentImage } = useDicomStore();
@@ -348,6 +350,27 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {/* 全局错误显示 */}
+      {error && (
+        <div className="error-notification mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-md">
+          <div className="flex items-start gap-2">
+            <span className="text-red-600 text-sm">⚠️</span>
+            <div className="flex-1 min-w-0">
+              <h4 className="text-sm font-medium text-red-800">加载失败</h4>
+              <p className="text-sm text-red-700 mt-1 break-words">{error}</p>
+            </div>
+            <button
+              type="button"
+              onClick={clearError}
+              className="text-red-600 hover:text-red-800 text-sm font-medium"
+              title="清除错误"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
 
