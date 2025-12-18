@@ -232,9 +232,19 @@ export const useCaseStore = create<CaseStore>()(
           return null;
         } catch (error) {
           console.error('加载病例标注失败:', error);
-          // 回退到原始API
-          const annotation = await get().getCaseAnnotation(casePath);
-          return annotation;
+          // 设置错误状态，让UI可以显示
+          set((state) => {
+            state.error = error instanceof Error ? error.message : '加载病例标注失败';
+          });
+
+          // 保留回退逻辑，但记录原始错误
+          try {
+            const annotation = await get().getCaseAnnotation(casePath);
+            return annotation;
+          } catch (fallbackError) {
+            console.error('回退加载也失败:', fallbackError);
+            return null;
+          }
         }
       },
 
