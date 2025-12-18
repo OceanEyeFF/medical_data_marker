@@ -15,6 +15,7 @@ import {
   CaseScanResult,
 } from '../../types/textAnnotation';
 import { FileSystemService } from './fileSystemService.js';
+import { jsonRepairService, RepairMethod, RepairResult, RepairAttempt } from './jsonRepairService.js';
 
 /**
  * 转换日志条目接口
@@ -66,14 +67,40 @@ export interface ConversionMeta {
 }
 
 /**
+ * 修复信息接口 - 用于前端显示JSON语法修复状态
+ */
+export interface RepairMeta {
+  /** 是否进行了修复 */
+  wasRepaired: boolean;
+
+  /** 使用的修复方法 */
+  method: RepairMethod;
+
+  /** 所有修复尝试记录 */
+  attempts: RepairAttempt[];
+
+  /** 损坏文件保存路径（如果无法修复） */
+  corruptedFilePath?: string;
+
+  /** 用户可读的修复消息 */
+  message: string;
+
+  /** 修复时间戳 */
+  timestamp: Date;
+}
+
+/**
  * 病例标注响应（包含元数据）
  */
 export interface CaseAnnotationResponse {
   /** 标注数据 */
   annotation: PatientCaseAnnotation | null;
 
-  /** 转换元数据 */
+  /** 转换元数据（格式兼容性转换） */
   conversionMeta?: ConversionMeta;
+
+  /** 修复元数据（JSON语法修复） */
+  repairMeta?: RepairMeta;
 }
 
 /**
@@ -170,7 +197,66 @@ export class CaseAnnotationService {
 
       // 读取原始JSON
       const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
-      const rawData = JSON.parse(fileContent);
+
+      // 尝试解析JSON，如果失败则进行修复
+      let rawData: any;
+      let repairMeta: RepairMeta | undefined;
+
+      try {
+        rawData = JSON.parse(fileContent);
+      } catch (parseError) {
+        // JSON解析失败，尝试修复
+        console.log('🔧 JSON解析失败，启动修复流程...');
+
+        const repairResult = await jsonRepairService.attemptRepair(
+          fileContent,
+          casePath,
+          annotationFilePath
+        );
+
+        repairMeta = {
+          wasRepaired: repairResult.success,
+          method: repairResult.method,
+          attempts: repairResult.attempts,
+          corruptedFilePath: repairResult.corruptedFilePath,
+          message: repairResult.message,
+          timestamp: new Date()
+        };
+
+        if (!repairResult.success) {
+          // 修复失败，返回错误信息
+          console.error('❌ JSON修复失败:', repairResult.message);
+          return {
+            annotation: null,
+            repairMeta,
+            conversionMeta: {
+              wasConverted: false,
+              originalFormat: 'invalid',
+              missingFields: [],
+              convertedFields: [],
+              warnings: [`JSON语法错误无法修复: ${repairResult.message}`],
+              timestamp: new Date(),
+              confidence: 0
+            }
+          };
+        }
+
+        // 修复成功，使用修复后的数据
+        console.log(`✅ JSON修复成功 (方法: ${repairResult.method})`);
+        rawData = repairResult.data;
+
+        // 将修复后的数据保存到文件
+        try {
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(rawData, null, 2),
+            'utf-8'
+          );
+          console.log('✅ 修复后的数据已保存到文件');
+        } catch (writeError) {
+          console.error('保存修复后数据失败:', writeError);
+        }
+      }
 
       // 导入JSON兼容性服务
       const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
@@ -189,6 +275,7 @@ export class CaseAnnotationService {
 
         return {
           annotation,
+          repairMeta,
           conversionMeta: {
             wasConverted: false,
             originalFormat: 'standard',
@@ -246,6 +333,7 @@ export class CaseAnnotationService {
 
           return {
             annotation: convertedData,
+            repairMeta,
             conversionMeta: {
               wasConverted: true,
               originalFormat: 'minimal',
@@ -263,6 +351,7 @@ export class CaseAnnotationService {
       // 无效格式
       return {
         annotation: null,
+        repairMeta,
         conversionMeta: {
           wasConverted: false,
           originalFormat: 'invalid',
@@ -632,12 +721,53 @@ export class CaseAnnotationService {
       enableCompatibility?: boolean; // 默认true
       autoConvert?: boolean;         // 默认true
       backupOriginal?: boolean;      // 默认true
+      enableRepair?: boolean;        // 默认true - 是否启用JSON修复
     }
   ): Promise<PatientCaseAnnotation | null> {
     try {
       const annotationFilePath = path.join(casePath, 'annotation.json');
       const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
-      const rawData = JSON.parse(fileContent);
+
+      // 尝试解析JSON，如果失败则进行修复
+      let rawData: any;
+
+      try {
+        rawData = JSON.parse(fileContent);
+      } catch (parseError) {
+        // JSON解析失败
+        if (options?.enableRepair === false) {
+          console.error('JSON解析失败（修复已禁用）:', parseError);
+          return null;
+        }
+
+        // 尝试修复
+        console.log('🔧 JSON解析失败，启动修复流程...');
+        const repairResult = await jsonRepairService.attemptRepair(
+          fileContent,
+          casePath,
+          annotationFilePath
+        );
+
+        if (!repairResult.success) {
+          console.error('❌ JSON修复失败:', repairResult.message);
+          return null;
+        }
+
+        console.log(`✅ JSON修复成功 (方法: ${repairResult.method})`);
+        rawData = repairResult.data;
+
+        // 将修复后的数据保存到文件
+        try {
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(rawData, null, 2),
+            'utf-8'
+          );
+          console.log('✅ 修复后的数据已保存到文件');
+        } catch (writeError) {
+          console.error('保存修复后数据失败:', writeError);
+        }
+      }
 
       // 导入JSON兼容性服务
       const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
