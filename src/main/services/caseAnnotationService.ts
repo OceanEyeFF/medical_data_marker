@@ -275,7 +275,8 @@ export class CaseAnnotationService {
       };
     } catch (error) {
       console.error('获取病例标注失败:', error);
-      return { annotation: null };
+      // 抛出异常而不是返回 null，确保错误能传播到IPC层
+      throw new Error(`加载标注文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }
 
