@@ -100,7 +100,8 @@ medical_data_marker/
 └── 📁 tests/                      # 测试目录
     └── 📁 unit/                   # 单元测试
         ├── 📄 appStore.test.ts   # 状态管理测试
-        └── 📄 jsonCompatibilityService.test.ts   # JSON兼容性服务测试
+        ├── 📄 jsonCompatibilityService.test.ts   # JSON兼容性服务测试 (阶段4)
+        └── 📄 jsonRepairService.test.ts   # JSON语法修复服务测试 (阶段5)
 ```
 
 ## 🔧 核心模块详解
@@ -115,7 +116,8 @@ medical_data_marker/
 - `ipc/caseAnnotationHandlers.ts` - 病例标注IPC处理器
 - `services/dicomService.ts` - DICOM文件处理服务
 - `services/fileSystemService.ts` - 文件系统服务
-- `services/jsonCompatibilityService.ts` - JSON格式兼容性服务
+- `services/jsonCompatibilityService.ts` - JSON格式兼容性服务 (阶段4)
+- `services/jsonRepairService.ts` - JSON语法修复服务 (阶段5)
 - `services/caseAnnotationService.ts` - 病例标注服务
 - `utils/validation.ts` - 输入验证工具
 
@@ -136,7 +138,8 @@ medical_data_marker/
 - `components/FileBrowser.tsx` - 文件浏览器
 - `components/ImageNavigator.tsx` - 图像导航器
 - `components/CaseAnnotationForm.tsx` - 病例标注表单
-- `components/ConversionNotice.tsx` - JSON格式转换提示组件
+- `components/ConversionNotice.tsx` - JSON格式转换提示组件 (阶段4)
+- `components/RepairNotice.tsx` - JSON语法修复提示组件 (阶段5)
 - `stores/dicomStore.ts` (145行) - DICOM状态管理
 - `stores/caseStore.ts` - 病例状态管理
 - `stores/appStore.ts` - 应用状态管理
@@ -211,6 +214,7 @@ medical_data_marker/
 | ✅ 阶段2: 核心功能 | 已完成 | 100% |
 | ✅ 阶段3: 标注功能 | 已完成 | 100% |
 | ✅ 阶段4: JSON兼容性功能 | 已完成 | 100% |
+| ✅ 阶段5: JSON语法修复功能 | 已完成 | 100% |
 
 ### 阶段2完成情况
 - [x] 文件系统服务实现
@@ -244,6 +248,35 @@ medical_data_marker/
 - 提供转换状态提示和详细信息
 - 支持批量转换和性能优化
 - 完整的审计日志和错误处理
+
+### 阶段5完成情况 (JSON语法修复功能 - 2025-12-18)
+- [x] M1: 基础修复服务
+  - [x] 安装 jsonrepair 依赖
+  - [x] 创建 jsonRepairService.ts 四级修复链
+  - [x] 编写 20 个单元测试（全部通过）
+- [x] M2: 核心服务集成
+  - [x] 在 caseAnnotationService 中添加类型定义
+  - [x] 修改 getCaseAnnotationWithMeta 集成修复逻辑
+  - [x] 更新 loadAnnotationFromFile 方法
+- [x] M3: IPC层同步
+  - [x] 更新 textAnnotation.d.ts 类型定义
+- [x] M4: 前端状态管理
+  - [x] 在 caseStore 中添加 RepairMeta 状态
+  - [x] 添加 clearRepairMeta 方法
+- [x] M5: 前端UI展示
+  - [x] 创建 RepairNotice 组件
+  - [x] 集成到 CaseAnnotationForm
+- [x] M6: 测试与文档更新
+  - [x] 20 个单元测试全部通过
+  - [x] 更新 CLAUDE.md 文档
+
+**功能特性 (阶段5)**:
+- 四级修复链：jsonrepair → 备份恢复 → 正则提取 → 重置
+- 基于 jsonrepair 库自动修复常见JSON语法错误
+- 支持修复：末尾逗号、单引号、缺失括号、缺失引号等
+- 无法修复时自动保存损坏文件（.corrupted 后缀）
+- 提供详细的修复尝试记录和状态提示
+- 与阶段4格式兼容性功能协同工作
 
 ### 历史优化记录 (布局优化 - 2025-12-07)
 - [x] MainLayout重构 - 添加功能开关，隐藏本地文件模式UI
@@ -349,7 +382,7 @@ npm test              # 运行测试
 
 ---
 
-**最后更新**: 2025-12-17 14:30:00
-**文档版本**: v1.0.2
+**最后更新**: 2025-12-18 14:15:00
+**文档版本**: v1.0.3
 - 请使用utf-8的coding输出代码和文档
 - 阅读本地的 `node_modules/@cornerstonejs` 文件夹下的实际库文件，再考虑做更深入的分析，避免出现API和使用方法上的幻想。
