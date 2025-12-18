@@ -15,8 +15,10 @@ import HighValueImageSelector from './HighValueImageSelector';
 import ContentExtension from './ContentExtension';
 import FormActions from './FormActions';
 import ConversionNotice from './ConversionNotice';
+import RepairNotice from './RepairNotice';
 import type { PatientCaseAnnotation, FormValidationError } from '../../types/textAnnotation';
 import type { ConversionInfo } from './ConversionNotice';
+import type { RepairInfo } from './RepairNotice';
 
 export interface CaseAnnotationFormProps {
   casePath?: string;
@@ -42,6 +44,8 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
     loadCaseAnnotation,
     currentConversionMeta,
     clearConversionMeta,
+    currentRepairMeta,
+    clearRepairMeta,
     error,
     clearError
   } = useCaseStore();
@@ -374,11 +378,20 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
         </div>
       )}
 
-      {/* JSON格式转换提示 */}
+      {/* JSON格式转换提示 (阶段4: 格式兼容性转换) */}
       {currentConversionMeta && (
         <ConversionNotice
           conversionInfo={currentConversionMeta as ConversionInfo}
           onDismiss={clearConversionMeta}
+          dismissible={true}
+        />
+      )}
+
+      {/* JSON语法修复提示 (阶段5: JSON语法修复) */}
+      {currentRepairMeta && (
+        <RepairNotice
+          repairInfo={currentRepairMeta as RepairInfo}
+          onDismiss={clearRepairMeta}
           dismissible={true}
         />
       )}
