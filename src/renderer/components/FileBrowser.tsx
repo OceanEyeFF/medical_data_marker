@@ -188,6 +188,13 @@ function FileBrowser({
   const handleDeleteClick = async () => {
     if (!workDir || !contextMenu.modalityType || !contextMenu.dirId) return;
 
+    // ✅ 问题8：检查是否已经有删除对话框在显示（防止并发删除）
+    if (deleteDialog.visible) {
+      console.warn('[FileBrowser] 已有删除操作正在进行，忽略此次请求');
+      setContextMenu({ ...contextMenu, visible: false });
+      return;
+    }
+
     // 关闭菜单
     setContextMenu({ ...contextMenu, visible: false });
 

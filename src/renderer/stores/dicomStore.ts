@@ -201,9 +201,13 @@ export const useDicomStore = create<DicomState>((set, get) => ({
     const { currentLoadingPath } = get();
     console.log('[DicomStore] ✅ 完成加载:', currentLoadingPath);
     set({ currentLoadingPath: null, loading: false });
-    // 加载完成后清除该路径的终止标记
+
+    // ✅ 延迟清除终止标记（问题4：给删除操作留出时间）
     if (currentLoadingPath) {
-      get().clearAbort(currentLoadingPath);
+      setTimeout(() => {
+        get().clearAbort(currentLoadingPath);
+        console.log('[DicomStore] 🧹 已清除终止标记:', currentLoadingPath);
+      }, 2000); // 2秒后清除
     }
   },
 

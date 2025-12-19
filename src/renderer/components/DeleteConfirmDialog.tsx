@@ -3,7 +3,7 @@
  * 显示病例信息、警告、进度条，执行删除操作
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { CaseInfo, DeleteProgress, DeleteResult } from '../../types/fileSystem';
 
 /**
@@ -76,14 +76,32 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
   const [progress, setProgress] = useState<DeleteProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // ✅ 问题6：使用ref保存超时ID，用于清理
+  const autoCloseTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   // 重置状态
   useEffect(() => {
     if (!visible) {
       setIsDeleting(false);
       setProgress(null);
       setError(null);
+
+      // ✅ 清理超时定时器
+      if (autoCloseTimerRef.current) {
+        clearTimeout(autoCloseTimerRef.current);
+        autoCloseTimerRef.current = null;
+      }
     }
   }, [visible]);
+
+  // ✅ 组件卸载时清理定时器
+  useEffect(() => {
+    return () => {
+      if (autoCloseTimerRef.current) {
+        clearTimeout(autoCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   // 如果不可见或没有病例信息，不渲染
   if (!visible || !caseInfo) return null;
@@ -118,8 +136,9 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
         const failedList = result.failedFiles.slice(0, 5).join(', ');
         const moreText = failedCount > 5 ? `... 等${failedCount}个文件` : '';
         setError(`部分文件删除失败 (${failedCount}个): ${failedList}${moreText}`);
-        // 延迟3秒后自动关闭
-        setTimeout(() => {
+
+        // ✅ 问题6：使用ref保存超时ID，延迟3秒后自动关闭
+        autoCloseTimerRef.current = setTimeout(() => {
           onClose();
         }, 3000);
       } else {

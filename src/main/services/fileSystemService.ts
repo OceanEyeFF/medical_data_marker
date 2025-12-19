@@ -205,6 +205,7 @@ export class FileSystemService {
       let deletedCount = 0;
       const failedFiles: string[] = []; // ✅ 收集失败文件列表
       const deleteStartTime = Date.now(); // ✅ 记录删除开始时间
+      let progressCallbackFailures = 0; // ✅ 进度回调失败计数（问题5）
 
       for (const filePath of filePaths) {
         try {
@@ -213,11 +214,11 @@ export class FileSystemService {
 
           if (onProgress) {
             try {
-              // ✅ 计算删除速度和预计时间
-              const elapsedSeconds = (Date.now() - deleteStartTime) / 1000;
-              const speed = elapsedSeconds > 0 ? deletedCount / elapsedSeconds : 0;
+              // ✅ 计算删除速度和预计时间（问题2：添加保护）
+              const elapsedSeconds = Math.max(0.001, (Date.now() - deleteStartTime) / 1000);
+              const speed = deletedCount / elapsedSeconds;
               const remainingFiles = totalFiles - deletedCount;
-              const estimatedTime = speed > 0 ? Math.ceil(remainingFiles / speed) : 0;
+              const estimatedTime = speed > 0 ? Math.min(999999, Math.ceil(remainingFiles / speed)) : 0;
 
               onProgress({
                 total: totalFiles,
@@ -226,9 +227,10 @@ export class FileSystemService {
                 percentage: Math.floor((deletedCount / totalFiles) * 100),
                 phase: 'deleting',
                 speed: Math.round(speed * 10) / 10, // ✅ 保留1位小数
-                estimatedTime // ✅ 预计剩余时间（秒）
+                estimatedTime // ✅ 预计剩余时间（秒），最大999999秒
               });
             } catch (error) {
+              progressCallbackFailures++; // ✅ 记录失败次数
               console.error('进度回调执行失败:', error);
               // 继续删除流程，不中断
             }
@@ -258,13 +260,23 @@ export class FileSystemService {
 
       await this.removeEmptyDirectories(casePath);
 
-      return {
+      // ✅ 构建返回结果（问题5：添加进度回调失败警告）
+      const result: DeleteResult = {
         success: true,
         deletedPath: casePath,
         deletedCount,
         duration: Date.now() - startTime,
-        failedFiles: failedFiles.length > 0 ? failedFiles : undefined // ✅ 返回失败文件列表
+        failedFiles: failedFiles.length > 0 ? failedFiles : undefined
       };
+
+      // 如果进度回调失败次数过多，添加警告（连续失败3次以上）
+      if (progressCallbackFailures >= 3) {
+        console.warn(`进度回调失败 ${progressCallbackFailures} 次，可能影响用户界面更新`);
+        // 将警告信息添加到错误字段（虽然删除成功，但有警告）
+        result.error = `警告: 进度更新失败 ${progressCallbackFailures} 次，但删除操作成功完成`;
+      }
+
+      return result;
     } catch (error: any) {
       return {
         success: false,

@@ -32,9 +32,10 @@ export class DicomWorkflow {
         timestamp: new Date().toISOString()
       });
 
-      // ✅ 检查是否应该终止
+      // ✅ 检查是否应该终止（问题7：静默处理，不显示错误）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回，不抛出错误
       }
 
       // 2. 获取所有DICOM文件
@@ -48,9 +49,10 @@ export class DicomWorkflow {
         throw new Error('没有找到任何DICOM文件');
       }
 
-      // ✅ 再次检查是否应该终止
+      // ✅ 再次检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回
       }
 
       // 3. 读取并排序DICOM文件
@@ -60,9 +62,10 @@ export class DicomWorkflow {
         timestamp: new Date().toISOString()
       });
 
-      // ✅ 再次检查是否应该终止
+      // ✅ 再次检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回
       }
 
       // 4. 为每个DICOM文件注册到fileManager并生成imageId（支持终止）
@@ -114,9 +117,10 @@ export class DicomWorkflow {
       const imagesWithImageIds = [];
 
       for (const image of sequence.images) {
-        // ✅ 每处理10个文件检查一次是否应该终止（优化性能）
+        // ✅ 每处理10个文件检查一次是否应该终止（问题7：静默处理）
         if (imagesWithImageIds.length % 10 === 0 && shouldAbort(dirPath)) {
-          throw new Error('读取已被用户终止');
+          console.log('[DicomWorkflow] ⛔ 用户已终止读取（注册文件时）:', dirPath);
+          return []; // 返回空数组，静默终止
         }
 
         try {
@@ -158,9 +162,10 @@ export class DicomWorkflow {
     startLoading(dirPath);
 
     try {
-      // ✅ 检查是否应该终止
+      // ✅ 检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回
       }
 
       // 获取DICOM文件
@@ -170,17 +175,19 @@ export class DicomWorkflow {
         throw new Error('没有找到任何DICOM文件');
       }
 
-      // ✅ 再次检查是否应该终止
+      // ✅ 再次检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回
       }
 
       // 读取并排序
       const sequences = await window.electronAPI.readAndSort(dicomFiles);
 
-      // ✅ 再次检查是否应该终止
+      // ✅ 再次检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {
-        throw new Error('读取已被用户终止');
+        console.log('[DicomWorkflow] ⛔ 用户已终止读取:', dirPath);
+        return; // 静默返回
       }
 
       // 为每个DICOM文件注册到fileManager并生成imageId（支持终止）
