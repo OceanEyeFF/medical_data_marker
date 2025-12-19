@@ -6,7 +6,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { validatePath } from '../utils/validation.js';
-import type { DeleteProgress, DeleteResult } from '../../types/fileSystem.js';
+import type { DeleteProgress, DeleteResult, CaseInfo } from '../../types/fileSystem.js';
 
 export interface ModalityDirectory {
   modalityType: string;
@@ -270,6 +270,65 @@ export class FileSystemService {
       // 如果目录不为空或其他错误，记录警告
       console.warn(`无法删除目录: ${targetPath}`, error.message);
     }
+  }
+
+  /**
+   * 获取病例信息
+   * @param casePath 病例目录路径
+   * @returns 病例详细信息
+   */
+  async getCaseInfo(casePath: string): Promise<CaseInfo> {
+    // 基础路径验证
+    validatePath(casePath);
+
+    // 检查路径是否存在
+    const exists = await this.pathExists(casePath);
+    if (!exists) {
+      throw new Error('DIRECTORY_NOT_FOUND: 目录不存在');
+    }
+
+    // 检查是否为目录
+    const stats = await fs.stat(casePath);
+    if (!stats.isDirectory()) {
+      throw new Error('NOT_A_DIRECTORY: 路径不是目录');
+    }
+
+    // 提取 caseId 和 modalityType（从路径结构中提取）
+    const pathParts = casePath.split(path.sep).filter(p => p.length > 0);
+    const caseId = pathParts[pathParts.length - 1]; // 最后一级是 caseId
+    const modalityType = pathParts[pathParts.length - 2]; // 倒数第二级是 modalityType
+
+    // 扫描所有文件
+    const filePaths = await this.scanDirectoryRecursive(casePath);
+    const fileCount = filePaths.length;
+
+    // 检查标注文件是否存在
+    const annotationPath = path.join(casePath, 'annotation.json');
+    const hasAnnotation = await this.fileExists(annotationPath);
+
+    // 计算目录总大小
+    let totalSize = 0;
+    for (const filePath of filePaths) {
+      try {
+        const fileStats = await fs.stat(filePath);
+        totalSize += fileStats.size;
+      } catch (error) {
+        // 忽略单个文件的错误，继续计算其他文件
+        console.warn(`无法获取文件大小: ${filePath}`);
+      }
+    }
+
+    return {
+      path: casePath,
+      caseId,
+      modalityType,
+      fileCount,
+      hasAnnotation,
+      size: totalSize,
+      annotationPath: hasAnnotation ? annotationPath : undefined,
+      createdAt: stats.birthtime,
+      modifiedAt: stats.mtime
+    };
   }
 
   /**
