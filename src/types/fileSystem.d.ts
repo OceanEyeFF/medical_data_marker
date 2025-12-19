@@ -22,6 +22,12 @@ interface DeleteProgress {
 
   /** 当前阶段 */
   phase: 'scanning' | 'deleting' | 'cleanup';
+
+  /** 删除速度（文件/秒） */
+  speed?: number;
+
+  /** 预计剩余时间（秒） */
+  estimatedTime?: number;
 }
 
 /**

@@ -231,6 +231,13 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
                   当前: {progress.currentFile} ({progress.deleted}/{progress.total})
                 </p>
               )}
+              {/* ✅ 显示删除速度和预计时间 */}
+              {progress.phase === 'deleting' && progress.speed !== undefined && progress.estimatedTime !== undefined && (
+                <div className="flex justify-between items-center mt-2 text-xs text-blue-600">
+                  <span>速度: {progress.speed} 文件/秒</span>
+                  <span>剩余: 约 {progress.estimatedTime} 秒</span>
+                </div>
+              )}
             </div>
           )}
 

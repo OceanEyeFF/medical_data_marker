@@ -204,6 +204,8 @@ export class FileSystemService {
       // 3. 删除阶段 - 逐个删除文件
       let deletedCount = 0;
       const failedFiles: string[] = []; // ✅ 收集失败文件列表
+      const deleteStartTime = Date.now(); // ✅ 记录删除开始时间
+
       for (const filePath of filePaths) {
         try {
           await fs.unlink(filePath);
@@ -211,12 +213,20 @@ export class FileSystemService {
 
           if (onProgress) {
             try {
+              // ✅ 计算删除速度和预计时间
+              const elapsedSeconds = (Date.now() - deleteStartTime) / 1000;
+              const speed = elapsedSeconds > 0 ? deletedCount / elapsedSeconds : 0;
+              const remainingFiles = totalFiles - deletedCount;
+              const estimatedTime = speed > 0 ? Math.ceil(remainingFiles / speed) : 0;
+
               onProgress({
                 total: totalFiles,
                 deleted: deletedCount,
                 currentFile: path.basename(filePath),
                 percentage: Math.floor((deletedCount / totalFiles) * 100),
-                phase: 'deleting'
+                phase: 'deleting',
+                speed: Math.round(speed * 10) / 10, // ✅ 保留1位小数
+                estimatedTime // ✅ 预计剩余时间（秒）
               });
             } catch (error) {
               console.error('进度回调执行失败:', error);
