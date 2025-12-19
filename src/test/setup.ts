@@ -11,6 +11,20 @@ beforeAll(() => {
       directories: []
     }),
     getDicomFiles: vi.fn().mockResolvedValue([]),
+    getCaseInfo: vi.fn().mockResolvedValue({
+      path: '/test/CT/case_001',
+      caseId: 'case_001',
+      modalityType: 'CT',
+      fileCount: 0,
+      hasAnnotation: false,
+      size: 0
+    }),
+    deleteDirectory: vi.fn().mockResolvedValue({
+      success: true,
+      deletedPath: '/test/CT/case_001',
+      deletedCount: 0,
+      duration: 0
+    }),
     readDicomFile: vi.fn().mockResolvedValue({
       filePath: '/test/file.dcm',
       metadata: {},

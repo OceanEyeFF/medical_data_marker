@@ -73,6 +73,7 @@
     "dicom-parser": "^1.8.21",
     "dicomweb-client": "^0.11.2",
     "immer": "^10.2.0",
+    "jsonrepair": "^3.13.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "zustand": "^4.5.0"

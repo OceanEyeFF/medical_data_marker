@@ -7,6 +7,102 @@
 export {}
 
 // =============================================================================
+// JSON修复相关类型 (阶段5新增)
+// =============================================================================
+
+/**
+ * 修复方法类型
+ */
+export type RepairMethod = 'jsonrepair' | 'backup' | 'regex' | 'reset' | 'none';
+
+/**
+ * 单次修复尝试的记录
+ */
+export interface RepairAttempt {
+  /** 使用的修复方法 */
+  method: RepairMethod;
+  /** 是否成功 */
+  success: boolean;
+  /** 错误信息（如果失败） */
+  error?: string;
+  /** 尝试时间 */
+  timestamp: Date;
+  /** 修复的详细信息 */
+  details?: string;
+}
+
+/**
+ * 修复信息接口 - 用于前端显示JSON语法修复状态
+ */
+export interface RepairMeta {
+  /** 是否进行了修复 */
+  wasRepaired: boolean;
+
+  /** 使用的修复方法 */
+  method: RepairMethod;
+
+  /** 所有修复尝试记录 */
+  attempts: RepairAttempt[];
+
+  /** 损坏文件保存路径（如果无法修复） */
+  corruptedFilePath?: string;
+
+  /** 用户可读的修复消息 */
+  message: string;
+
+  /** 修复时间戳 */
+  timestamp: Date;
+}
+
+/**
+ * 转换信息接口 - 用于前端显示格式转换状态
+ */
+export interface ConversionMeta {
+  /** 是否进行了转换 */
+  wasConverted: boolean;
+
+  /** 原始格式类型 */
+  originalFormat: 'standard' | 'minimal' | 'invalid';
+
+  /** 缺失的字段列表 */
+  missingFields: string[];
+
+  /** 转换后填充的字段 */
+  convertedFields: Array<{
+    fieldName: string;
+    isDefault: boolean;
+    originalValue?: any;
+    convertedValue: any;
+  }>;
+
+  /** 警告信息 */
+  warnings: string[];
+
+  /** 备份文件路径 */
+  backupPath?: string;
+
+  /** 转换时间戳 */
+  timestamp: Date;
+
+  /** 检测置信度 */
+  confidence: number;
+}
+
+/**
+ * 病例标注响应（包含元数据）
+ */
+export interface CaseAnnotationResponse {
+  /** 标注数据 */
+  annotation: PatientCaseAnnotation | null;
+
+  /** 转换元数据（格式兼容性转换） */
+  conversionMeta?: ConversionMeta;
+
+  /** 修复元数据（JSON语法修复） */
+  repairMeta?: RepairMeta;
+}
+
+// =============================================================================
 // 病例级标注接口 (阶段3新增)
 // =============================================================================
 

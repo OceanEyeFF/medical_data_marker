@@ -15,6 +15,93 @@ import {
   CaseScanResult,
 } from '../../types/textAnnotation';
 import { FileSystemService } from './fileSystemService.js';
+import { jsonRepairService, RepairMethod, RepairResult, RepairAttempt } from './jsonRepairService.js';
+
+/**
+ * 转换日志条目接口
+ */
+interface ConversionLogEntry {
+  id: string;
+  timestamp: Date;
+  casePath: string;
+  originalFormat: 'standard' | 'minimal';
+  convertedFields: string[];
+  warnings: string[];
+  success: boolean;
+  backupPath?: string;
+  userAction?: 'auto' | 'manual';
+}
+
+/**
+ * 转换信息接口 - 用于前端显示
+ */
+export interface ConversionMeta {
+  /** 是否进行了转换 */
+  wasConverted: boolean;
+
+  /** 原始格式类型 */
+  originalFormat: 'standard' | 'minimal' | 'invalid';
+
+  /** 缺失的字段列表 */
+  missingFields: string[];
+
+  /** 转换后填充的字段 */
+  convertedFields: Array<{
+    fieldName: string;
+    isDefault: boolean;
+    originalValue?: any;
+    convertedValue: any;
+  }>;
+
+  /** 警告信息 */
+  warnings: string[];
+
+  /** 备份文件路径 */
+  backupPath?: string;
+
+  /** 转换时间戳 */
+  timestamp: Date;
+
+  /** 检测置信度 */
+  confidence: number;
+}
+
+/**
+ * 修复信息接口 - 用于前端显示JSON语法修复状态
+ */
+export interface RepairMeta {
+  /** 是否进行了修复 */
+  wasRepaired: boolean;
+
+  /** 使用的修复方法 */
+  method: RepairMethod;
+
+  /** 所有修复尝试记录 */
+  attempts: RepairAttempt[];
+
+  /** 损坏文件保存路径（如果无法修复） */
+  corruptedFilePath?: string;
+
+  /** 用户可读的修复消息 */
+  message: string;
+
+  /** 修复时间戳 */
+  timestamp: Date;
+}
+
+/**
+ * 病例标注响应（包含元数据）
+ */
+export interface CaseAnnotationResponse {
+  /** 标注数据 */
+  annotation: PatientCaseAnnotation | null;
+
+  /** 转换元数据（格式兼容性转换） */
+  conversionMeta?: ConversionMeta;
+
+  /** 修复元数据（JSON语法修复） */
+  repairMeta?: RepairMeta;
+}
 
 /**
  * 病例标注服务类
@@ -90,6 +177,195 @@ export class CaseAnnotationService {
     } catch (error) {
       console.error('获取病例标注失败:', error);
       return null;
+    }
+  }
+
+  /**
+   * 获取病例标注（包含转换元数据）
+   * 用于前端显示转换状态提示
+   */
+  async getCaseAnnotationWithMeta(casePath: string): Promise<CaseAnnotationResponse> {
+    try {
+      const annotationFilePath = path.join(casePath, 'annotation.json');
+
+      // 检查文件是否存在
+      try {
+        await fs.access(annotationFilePath);
+      } catch {
+        return { annotation: null };
+      }
+
+      // 读取原始JSON
+      const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
+
+      // 尝试解析JSON，如果失败则进行修复
+      let rawData: any;
+      let repairMeta: RepairMeta | undefined;
+
+      try {
+        rawData = JSON.parse(fileContent);
+      } catch (parseError) {
+        // JSON解析失败，尝试修复
+        console.log('🔧 JSON解析失败，启动修复流程...');
+
+        const repairResult = await jsonRepairService.attemptRepair(
+          fileContent,
+          casePath,
+          annotationFilePath
+        );
+
+        repairMeta = {
+          wasRepaired: repairResult.success,
+          method: repairResult.method,
+          attempts: repairResult.attempts,
+          corruptedFilePath: repairResult.corruptedFilePath,
+          message: repairResult.message,
+          timestamp: new Date()
+        };
+
+        if (!repairResult.success) {
+          // 修复失败，返回错误信息
+          console.error('❌ JSON修复失败:', repairResult.message);
+          return {
+            annotation: null,
+            repairMeta,
+            conversionMeta: {
+              wasConverted: false,
+              originalFormat: 'invalid',
+              missingFields: [],
+              convertedFields: [],
+              warnings: [`JSON语法错误无法修复: ${repairResult.message}`],
+              timestamp: new Date(),
+              confidence: 0
+            }
+          };
+        }
+
+        // 修复成功，使用修复后的数据
+        console.log(`✅ JSON修复成功 (方法: ${repairResult.method})`);
+        rawData = repairResult.data;
+
+        // 将修复后的数据保存到文件
+        try {
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(rawData, null, 2),
+            'utf-8'
+          );
+          console.log('✅ 修复后的数据已保存到文件');
+        } catch (writeError) {
+          console.error('保存修复后数据失败:', writeError);
+        }
+      }
+
+      // 导入JSON兼容性服务
+      const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
+
+      // 格式检测
+      const detection = jsonCompatibilityService.detectJsonFormat(rawData);
+
+      // 标准格式直接返回
+      if (detection.format === 'standard') {
+        const annotation = rawData as PatientCaseAnnotation;
+        annotation.createdAt = new Date(annotation.createdAt);
+        annotation.updatedAt = new Date(annotation.updatedAt);
+
+        // 更新缓存
+        this.annotationsCache.set(casePath, annotation);
+
+        return {
+          annotation,
+          repairMeta,
+          conversionMeta: {
+            wasConverted: false,
+            originalFormat: 'standard',
+            missingFields: [],
+            convertedFields: [],
+            warnings: [],
+            timestamp: new Date(),
+            confidence: detection.confidence
+          }
+        };
+      }
+
+      // 需要转换的格式
+      if (detection.format === 'minimal') {
+        const conversion = await jsonCompatibilityService.convertToStandard(
+          rawData,
+          casePath,
+          detection
+        );
+
+        if (conversion.success) {
+          // 备份原始文件
+          const backupPath = await jsonCompatibilityService.backupOriginalFile(
+            annotationFilePath,
+            rawData
+          );
+
+          // 保存转换后的数据到文件
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(conversion.converted, null, 2),
+            'utf-8'
+          );
+
+          // 记录转换日志
+          this.logConversion({
+            id: this.generateId(),
+            timestamp: new Date(),
+            casePath,
+            originalFormat: 'minimal',
+            convertedFields: conversion.convertedFields.map(f => f.fieldName),
+            warnings: conversion.warnings,
+            success: true,
+            backupPath,
+            userAction: 'auto'
+          });
+
+          // 处理日期字段
+          const convertedData = conversion.converted;
+          convertedData.createdAt = new Date(convertedData.createdAt);
+          convertedData.updatedAt = new Date(convertedData.updatedAt);
+
+          // 更新缓存
+          this.annotationsCache.set(casePath, convertedData);
+
+          return {
+            annotation: convertedData,
+            repairMeta,
+            conversionMeta: {
+              wasConverted: true,
+              originalFormat: 'minimal',
+              missingFields: detection.missingFields,
+              convertedFields: conversion.convertedFields,
+              warnings: conversion.warnings,
+              backupPath,
+              timestamp: conversion.timestamp,
+              confidence: detection.confidence
+            }
+          };
+        }
+      }
+
+      // 无效格式
+      return {
+        annotation: null,
+        repairMeta,
+        conversionMeta: {
+          wasConverted: false,
+          originalFormat: 'invalid',
+          missingFields: detection.missingFields,
+          convertedFields: [],
+          warnings: ['JSON格式无效，缺少必要字段：findings 和 diagnosis'],
+          timestamp: new Date(),
+          confidence: detection.confidence
+        }
+      };
+    } catch (error) {
+      console.error('获取病例标注失败:', error);
+      // 抛出异常而不是返回 null，确保错误能传播到IPC层
+      throw new Error(`加载标注文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }
 
@@ -435,22 +711,117 @@ export class CaseAnnotationService {
 
   /**
    * 从文件加载标注
+   * @param casePath 病例路径
+   * @param options 加载选项
+   * @returns 病例标注数据
    */
   private async loadAnnotationFromFile(
-    casePath: string
+    casePath: string,
+    options?: {
+      enableCompatibility?: boolean; // 默认true
+      autoConvert?: boolean;         // 默认true
+      backupOriginal?: boolean;      // 默认true
+      enableRepair?: boolean;        // 默认true - 是否启用JSON修复
+    }
   ): Promise<PatientCaseAnnotation | null> {
     try {
       const annotationFilePath = path.join(casePath, 'annotation.json');
       const fileContent = await fs.readFile(annotationFilePath, 'utf-8');
-      const annotation = JSON.parse(fileContent) as PatientCaseAnnotation;
 
-      // 转换日期字段
+      // 尝试解析JSON，如果失败则进行修复
+      let rawData: any;
+
+      try {
+        rawData = JSON.parse(fileContent);
+      } catch (parseError) {
+        // JSON解析失败
+        if (options?.enableRepair === false) {
+          console.error('JSON解析失败（修复已禁用）:', parseError);
+          return null;
+        }
+
+        // 尝试修复
+        console.log('🔧 JSON解析失败，启动修复流程...');
+        const repairResult = await jsonRepairService.attemptRepair(
+          fileContent,
+          casePath,
+          annotationFilePath
+        );
+
+        if (!repairResult.success) {
+          console.error('❌ JSON修复失败:', repairResult.message);
+          return null;
+        }
+
+        console.log(`✅ JSON修复成功 (方法: ${repairResult.method})`);
+        rawData = repairResult.data;
+
+        // 将修复后的数据保存到文件
+        try {
+          await fs.writeFile(
+            annotationFilePath,
+            JSON.stringify(rawData, null, 2),
+            'utf-8'
+          );
+          console.log('✅ 修复后的数据已保存到文件');
+        } catch (writeError) {
+          console.error('保存修复后数据失败:', writeError);
+        }
+      }
+
+      // 导入JSON兼容性服务
+      const { jsonCompatibilityService } = await import('./jsonCompatibilityService.js');
+
+      // 1. 格式检测
+      const detection = jsonCompatibilityService.detectJsonFormat(rawData);
+
+      // 2. 兼容性处理
+      if (options?.enableCompatibility !== false && detection.format === 'minimal') {
+        // 自动转换
+        const conversion = await jsonCompatibilityService.convertToStandard(
+          rawData,
+          casePath,
+          detection
+        );
+
+        if (conversion.success) {
+          // 备份原始文件
+          if (options?.backupOriginal !== false) {
+            await jsonCompatibilityService.backupOriginalFile(annotationFilePath, rawData);
+          }
+
+          // 记录转换日志
+          this.logConversion({
+            id: this.generateId(),
+            timestamp: new Date(),
+            casePath,
+            originalFormat: 'minimal',
+            convertedFields: conversion.convertedFields.map(f => f.fieldName),
+            warnings: conversion.warnings,
+            success: true,
+            backupPath: path.join(casePath, 'annotation_backups'),
+            userAction: 'auto'
+          });
+
+          // 使用转换后的数据
+          const convertedData = conversion.converted;
+
+          // 转换日期字段
+          convertedData.createdAt = new Date(convertedData.createdAt);
+          convertedData.updatedAt = new Date(convertedData.updatedAt);
+
+          return convertedData;
+        }
+      }
+
+      // 3. 标准格式直接解析
+      const annotation = rawData as PatientCaseAnnotation;
       annotation.createdAt = new Date(annotation.createdAt);
       annotation.updatedAt = new Date(annotation.updatedAt);
 
       return annotation;
     } catch (error) {
-      // 文件不存在或解析失败
+      console.error('加载标注文件失败:', error);
       return null;
     }
   }
@@ -962,6 +1333,75 @@ export class CaseAnnotationService {
       }
     } catch {
       // 静默处理错误
+    }
+  }
+
+  /**
+   * 生成唯一ID
+   */
+  private generateId(): string {
+    return `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  }
+
+  /**
+   * 记录转换日志
+   * @param entry 日志条目
+   */
+  private logConversion(entry: ConversionLogEntry): void {
+    const logFile = path.join(
+      process.env.HOME || process.env.USERPROFILE || '.',
+      '.medical-data-marker',
+      'logs',
+      'json_conversion.json'
+    );
+
+    // 异步写入日志
+    this.writeLogEntry(logFile, entry).catch(error => {
+      console.error('写入转换日志失败:', error);
+    });
+  }
+
+  /**
+   * 写入日志条目
+   * @param logFile 日志文件路径
+   * @param entry 日志条目
+   */
+  private async writeLogEntry(logFile: string, entry: ConversionLogEntry): Promise<void> {
+    try {
+      const logDir = path.dirname(logFile);
+      await fs.mkdir(logDir, { recursive: true });
+
+      let existingLogs: ConversionLogEntry[] = [];
+
+      try {
+        const logContent = await fs.readFile(logFile, 'utf-8');
+        existingLogs = JSON.parse(logContent);
+        if (!Array.isArray(existingLogs)) {
+          existingLogs = [];
+        }
+      } catch {
+        // 文件不存在或解析失败，使用空数组
+        existingLogs = [];
+      }
+
+      // 添加新日志
+      existingLogs.push(entry);
+
+      // 限制日志数量（保留最近1000条）
+      if (existingLogs.length > 1000) {
+        existingLogs = existingLogs.slice(-1000);
+      }
+
+      // 写入文件
+      await fs.writeFile(
+        logFile,
+        JSON.stringify(existingLogs, null, 2),
+        'utf-8'
+      );
+
+      console.log(`✅ 转换日志已记录: ${entry.casePath}`);
+    } catch (error) {
+      console.error('写入转换日志失败:', error);
     }
   }
 }

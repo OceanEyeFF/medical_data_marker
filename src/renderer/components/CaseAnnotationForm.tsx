@@ -14,7 +14,11 @@ import ExtraInfoTags from './ExtraInfoTags';
 import HighValueImageSelector from './HighValueImageSelector';
 import ContentExtension from './ContentExtension';
 import FormActions from './FormActions';
+import ConversionNotice from './ConversionNotice';
+import RepairNotice from './RepairNotice';
 import type { PatientCaseAnnotation, FormValidationError } from '../../types/textAnnotation';
+import type { ConversionInfo } from './ConversionNotice';
+import type { RepairInfo } from './RepairNotice';
 
 export interface CaseAnnotationFormProps {
   casePath?: string;
@@ -34,7 +38,17 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
   className = ''
 }) => {
   // Store hooks
-  const { currentCaseAnnotation, saveCaseAnnotation, loadCaseAnnotation } = useCaseStore();
+  const {
+    currentCaseAnnotation,
+    saveCaseAnnotation,
+    loadCaseAnnotation,
+    currentConversionMeta,
+    clearConversionMeta,
+    currentRepairMeta,
+    clearRepairMeta,
+    error,
+    clearError
+  } = useCaseStore();
   const { configs, currentConfig, selectConfig } = useConfigStore();
   const { currentImage } = useDicomStore();
 
@@ -341,6 +355,45 @@ const CaseAnnotationForm: React.FC<CaseAnnotationFormProps> = ({
             ))}
           </ul>
         </div>
+      )}
+
+      {/* 全局错误显示 */}
+      {error && (
+        <div className="error-notification mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-md">
+          <div className="flex items-start gap-2">
+            <span className="text-red-600 text-sm">⚠️</span>
+            <div className="flex-1 min-w-0">
+              <h4 className="text-sm font-medium text-red-800">加载失败</h4>
+              <p className="text-sm text-red-700 mt-1 break-words">{error}</p>
+            </div>
+            <button
+              type="button"
+              onClick={clearError}
+              className="text-red-600 hover:text-red-800 text-sm font-medium"
+              title="清除错误"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* JSON格式转换提示 (阶段4: 格式兼容性转换) */}
+      {currentConversionMeta && (
+        <ConversionNotice
+          conversionInfo={currentConversionMeta as ConversionInfo}
+          onDismiss={clearConversionMeta}
+          dismissible={true}
+        />
+      )}
+
+      {/* JSON语法修复提示 (阶段5: JSON语法修复) */}
+      {currentRepairMeta && (
+        <RepairNotice
+          repairInfo={currentRepairMeta as RepairInfo}
+          onDismiss={clearRepairMeta}
+          dismissible={true}
+        />
       )}
 
       {/* 表单内容区 - 可滚动 */}
