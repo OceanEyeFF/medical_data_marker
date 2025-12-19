@@ -59,6 +59,12 @@ interface DicomState {
   loading: boolean;
   error: string | null;
 
+  // ✅ 终止机制（优化2：删除时终止DCM读取）
+  /** 当前正在加载的目录路径 */
+  currentLoadingPath: string | null;
+  /** 被请求终止的路径集合 */
+  abortedPaths: Set<string>;
+
   // 操作方法
   setModalityDirectories: (dirs: ModalityDirectory[]) => void;
   setSelectedModality: (modality: ModalityDirectory | null) => void;
@@ -70,6 +76,18 @@ interface DicomState {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   clearError: () => void;
+
+  // ✅ 终止机制方法
+  /** 开始加载指定路径 */
+  startLoading: (path: string) => void;
+  /** 完成加载 */
+  finishLoading: () => void;
+  /** 请求终止指定路径的加载 */
+  requestAbort: (path: string) => void;
+  /** 检查指定路径是否应该终止 */
+  shouldAbort: (path: string) => boolean;
+  /** 清除终止标记 */
+  clearAbort: (path: string) => void;
 }
 
 export const useDicomStore = create<DicomState>((set, get) => ({
@@ -83,6 +101,8 @@ export const useDicomStore = create<DicomState>((set, get) => ({
   currentImage: null,
   loading: false,
   error: null,
+  currentLoadingPath: null, // ✅ 终止机制初始状态
+  abortedPaths: new Set(), // ✅ 终止机制初始状态
 
   // 操作方法
   setModalityDirectories: (dirs) => set({ modalityDirectories: dirs }),
@@ -169,5 +189,45 @@ export const useDicomStore = create<DicomState>((set, get) => ({
 
   setError: (error) => set({ error }),
 
-  clearError: () => set({ error: null })
+  clearError: () => set({ error: null }),
+
+  // ✅ 终止机制方法实现
+  startLoading: (path: string) => {
+    console.log('[DicomStore] 🔄 开始加载:', path);
+    set({ currentLoadingPath: path, loading: true });
+  },
+
+  finishLoading: () => {
+    const { currentLoadingPath } = get();
+    console.log('[DicomStore] ✅ 完成加载:', currentLoadingPath);
+    set({ currentLoadingPath: null, loading: false });
+
+    // ✅ 延迟清除终止标记（问题4：给删除操作留出时间）
+    if (currentLoadingPath) {
+      setTimeout(() => {
+        get().clearAbort(currentLoadingPath);
+        console.log('[DicomStore] 🧹 已清除终止标记:', currentLoadingPath);
+      }, 2000); // 2秒后清除
+    }
+  },
+
+  requestAbort: (path: string) => {
+    const { abortedPaths } = get();
+    console.log('[DicomStore] ⛔ 请求终止加载:', path);
+    const newAbortedPaths = new Set(abortedPaths);
+    newAbortedPaths.add(path);
+    set({ abortedPaths: newAbortedPaths });
+  },
+
+  shouldAbort: (path: string): boolean => {
+    const { abortedPaths } = get();
+    return abortedPaths.has(path);
+  },
+
+  clearAbort: (path: string) => {
+    const { abortedPaths } = get();
+    const newAbortedPaths = new Set(abortedPaths);
+    newAbortedPaths.delete(path);
+    set({ abortedPaths: newAbortedPaths });
+  }
 }));
