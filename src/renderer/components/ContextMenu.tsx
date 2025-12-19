@@ -104,12 +104,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     };
 
     // 添加事件监听（延迟添加，避免立即触发）
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleEscKey);
     }, 0);
 
     return () => {
+      clearTimeout(timeoutId); // ✅ 清理 timeout，防止内存泄漏
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscKey);
     };

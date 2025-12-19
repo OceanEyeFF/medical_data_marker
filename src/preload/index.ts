@@ -2,6 +2,9 @@ const electron = require('electron');
 const contextBridge = electron.contextBridge;
 const ipcRenderer = electron.ipcRenderer;
 
+// ✅ 导入类型定义以提升类型安全
+import type { DeleteProgress, DeleteResult, CaseInfo } from '../types/fileSystem';
+
 /**
  * IPC communication error class
  */
@@ -38,11 +41,11 @@ interface ElectronAPI {
   // File system operations
   scanDirectory: (rootPath: string) => Promise<any[]>;
   getDicomFiles: (dirPath: string) => Promise<string[]>;
-  getCaseInfo: (casePath: string) => Promise<any>;
+  getCaseInfo: (casePath: string) => Promise<CaseInfo>; // ✅ 明确类型
   deleteDirectory: (
     casePath: string,
-    onProgress?: (progress: any) => void
-  ) => Promise<any>;
+    onProgress?: (progress: DeleteProgress) => void // ✅ 明确类型
+  ) => Promise<DeleteResult>; // ✅ 明确类型
 
   // DICOM operations
   readDicomFile: (filePath: string) => Promise<any>;

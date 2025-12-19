@@ -111,7 +111,20 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
       if (onSuccess) {
         onSuccess(result);
       }
-      onClose();
+
+      // ✅ 如果有失败文件，显示警告信息
+      if (result.failedFiles && result.failedFiles.length > 0) {
+        const failedCount = result.failedFiles.length;
+        const failedList = result.failedFiles.slice(0, 5).join(', ');
+        const moreText = failedCount > 5 ? `... 等${failedCount}个文件` : '';
+        setError(`部分文件删除失败 (${failedCount}个): ${failedList}${moreText}`);
+        // 延迟3秒后自动关闭
+        setTimeout(() => {
+          onClose();
+        }, 3000);
+      } else {
+        onClose();
+      }
     } catch (err: any) {
       // 删除失败
       setIsDeleting(false);

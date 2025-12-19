@@ -169,6 +169,11 @@ function FileBrowser({
     e.preventDefault();
     e.stopPropagation();
 
+    // ✅ 防止并发：如果删除对话框已打开或右键菜单已可见，则忽略
+    if (deleteDialog.visible || contextMenu.visible) {
+      return;
+    }
+
     setContextMenu({
       visible: true,
       x: e.clientX,

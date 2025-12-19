@@ -1,7 +1,7 @@
 # 医疗数据标记工具 - 项目概览
 
-> **文档版本**: v1.0.4
-> **最后更新**: 2025-12-19 10:46:55
+> **文档版本**: v1.0.5
+> **最后更新**: 2025-12-19 14:30:00
 > **项目版本**: v1.0.2
 > **许可证**: MIT
 
@@ -14,6 +14,16 @@
 ---
 
 ## 📝 变更记录 (Changelog)
+
+### v1.0.5 (2025-12-19)
+- ✨ 新增删除病例文件夹功能
+  - 右键菜单支持删除第三级病例目录
+  - 删除确认对话框（显示病例信息、文件数、标注状态）
+  - 实时进度条（三阶段：扫描、删除、清理）
+  - 完整的路径安全验证（防止误删系统目录）
+  - 自动刷新病例列表
+- 🔒 安全机制：仅允许删除第三级目录（workDir/modalityType/caseId）
+- 📝 新增文件系统服务单元测试（10个测试用例全部通过）
 
 ### v1.0.4 (2025-12-19)
 - ✨ 新增模块结构 Mermaid 图（可点击导航）
@@ -390,6 +400,8 @@ medical_data_marker/
 ### 文件系统操作
 - `scanDirectory(rootPath: string): Promise<any[]>` - 扫描目录
 - `getDicomFiles(dirPath: string): Promise<string[]>` - 获取DICOM文件
+- `getCaseInfo(casePath: string): Promise<CaseInfo>` - 获取病例详细信息（文件数、大小、标注状态）
+- `deleteDirectory(casePath: string, onProgress?: (progress: DeleteProgress) => void): Promise<DeleteResult>` - 删除病例目录（带进度回调）
 
 ### DICOM处理
 - `readDicomFile(filePath: string): Promise<any>` - 读取DICOM文件

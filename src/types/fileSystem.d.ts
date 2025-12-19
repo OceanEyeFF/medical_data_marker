@@ -43,6 +43,9 @@ interface DeleteResult {
 
   /** 错误信息（如果失败） */
   error?: string;
+
+  /** 删除失败的文件列表（文件名） */
+  failedFiles?: string[];
 }
 
 /**

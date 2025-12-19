@@ -173,13 +173,18 @@ export class FileSystemService {
 
       // 2. 扫描阶段 - 收集所有文件
       if (onProgress) {
-        onProgress({
-          total: 0,
-          deleted: 0,
-          currentFile: '',
-          percentage: 0,
-          phase: 'scanning'
-        });
+        try {
+          onProgress({
+            total: 0,
+            deleted: 0,
+            currentFile: '',
+            percentage: 0,
+            phase: 'scanning'
+          });
+        } catch (error) {
+          console.error('进度回调执行失败:', error);
+          // 继续删除流程，不中断
+        }
       }
 
       const filePaths = await this.scanDirectoryRecursive(casePath);
@@ -198,35 +203,47 @@ export class FileSystemService {
 
       // 3. 删除阶段 - 逐个删除文件
       let deletedCount = 0;
+      const failedFiles: string[] = []; // ✅ 收集失败文件列表
       for (const filePath of filePaths) {
         try {
           await fs.unlink(filePath);
           deletedCount++;
 
           if (onProgress) {
-            onProgress({
-              total: totalFiles,
-              deleted: deletedCount,
-              currentFile: path.basename(filePath),
-              percentage: Math.floor((deletedCount / totalFiles) * 100),
-              phase: 'deleting'
-            });
+            try {
+              onProgress({
+                total: totalFiles,
+                deleted: deletedCount,
+                currentFile: path.basename(filePath),
+                percentage: Math.floor((deletedCount / totalFiles) * 100),
+                phase: 'deleting'
+              });
+            } catch (error) {
+              console.error('进度回调执行失败:', error);
+              // 继续删除流程，不中断
+            }
           }
         } catch (error: any) {
           console.error(`删除文件失败: ${filePath}`, error);
+          failedFiles.push(path.basename(filePath)); // ✅ 记录失败文件
           // 继续删除其他文件
         }
       }
 
       // 4. 清理阶段 - 删除空目录
       if (onProgress) {
-        onProgress({
-          total: totalFiles,
-          deleted: deletedCount,
-          currentFile: '',
-          percentage: 100,
-          phase: 'cleanup'
-        });
+        try {
+          onProgress({
+            total: totalFiles,
+            deleted: deletedCount,
+            currentFile: '',
+            percentage: 100,
+            phase: 'cleanup'
+          });
+        } catch (error) {
+          console.error('进度回调执行失败:', error);
+          // 继续删除流程，不中断
+        }
       }
 
       await this.removeEmptyDirectories(casePath);
@@ -235,7 +252,8 @@ export class FileSystemService {
         success: true,
         deletedPath: casePath,
         deletedCount,
-        duration: Date.now() - startTime
+        duration: Date.now() - startTime,
+        failedFiles: failedFiles.length > 0 ? failedFiles : undefined // ✅ 返回失败文件列表
       };
     } catch (error: any) {
       return {
