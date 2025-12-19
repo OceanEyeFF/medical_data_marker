@@ -51,6 +51,23 @@ export function registerCaseAnnotationHandlers(): void {
   });
 
   /**
+   * 获取病例标注（包含转换元数据）
+   * 用于前端显示转换状态提示
+   */
+  ipcMain.handle('case:getAnnotationWithMeta', async (_event, casePath: string) => {
+    try {
+      const result = await caseAnnotationService.getCaseAnnotationWithMeta(casePath);
+      return { success: true, data: result };
+    } catch (error) {
+      console.error('获取病例标注失败:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : '获取病例标注失败',
+      };
+    }
+  });
+
+  /**
    * 更新病例标注
    */
   ipcMain.handle('case:updateAnnotation', async (_event, casePath: string, updates: Partial<UpdateCaseAnnotationRequest>) => {

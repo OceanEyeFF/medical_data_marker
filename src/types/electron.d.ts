@@ -1,4 +1,6 @@
 // Global type declarations for Electron API
+import type { DeleteProgress, DeleteResult, CaseInfo } from './fileSystem';
+
 declare global {
   interface Window {
     electronAPI: {
@@ -9,6 +11,11 @@ declare global {
       // File system operations
       scanDirectory: (rootPath: string) => Promise<any[]>;
       getDicomFiles: (dirPath: string) => Promise<string[]>;
+      getCaseInfo: (casePath: string) => Promise<CaseInfo>;
+      deleteDirectory: (
+        casePath: string,
+        onProgress?: (progress: DeleteProgress) => void
+      ) => Promise<DeleteResult>;
 
       // DICOM operations
       readDicomFile: (filePath: string) => Promise<any>;

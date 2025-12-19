@@ -15,7 +15,73 @@ import type {
   CaseAnnotationQueryParams,
 } from '../../types/textAnnotation';
 
+/**
+ * 转换信息接口 - 与后端同步
+ */
+export interface ConversionMeta {
+  wasConverted: boolean;
+  originalFormat: 'standard' | 'minimal' | 'invalid';
+  missingFields: string[];
+  convertedFields: Array<{
+    fieldName: string;
+    isDefault: boolean;
+    originalValue?: any;
+    convertedValue: any;
+  }>;
+  warnings: string[];
+  backupPath?: string;
+  timestamp: Date;
+  confidence: number;
+}
+
+/**
+ * 修复方法类型 - 与后端同步
+ */
+export type RepairMethod = 'jsonrepair' | 'backup' | 'regex' | 'reset' | 'none';
+
+/**
+ * 单次修复尝试记录 - 与后端同步
+ */
+export interface RepairAttempt {
+  /** 使用的修复方法 */
+  method: RepairMethod;
+  /** 是否成功 */
+  success: boolean;
+  /** 错误信息（如果失败） */
+  error?: string;
+  /** 尝试时间 */
+  timestamp: Date;
+  /** 修复的详细信息 */
+  details?: string;
+}
+
+/**
+ * 修复元数据接口 - 与后端同步 (阶段5 JSON语法修复)
+ */
+export interface RepairMeta {
+  /** 是否进行了修复 */
+  wasRepaired: boolean;
+  /** 最终使用的修复方法 */
+  method: RepairMethod;
+  /** 所有修复尝试记录 */
+  attempts: RepairAttempt[];
+  /** 损坏文件保存路径（如果无法修复） */
+  corruptedFilePath?: string;
+  /** 用户可读的修复消息 */
+  message: string;
+  /** 修复时间戳 */
+  timestamp: Date;
+}
+
 interface CaseStore extends CaseState {
+  // ===== 转换元数据 =====
+  /** 当前病例的转换元数据 (阶段4: 格式兼容性转换) */
+  currentConversionMeta: ConversionMeta | null;
+
+  // ===== 修复元数据 =====
+  /** 当前病例的修复元数据 (阶段5: JSON语法修复) */
+  currentRepairMeta: RepairMeta | null;
+
   // ===== 病例操作 =====
 
   /** 加载病例列表 */
@@ -69,6 +135,12 @@ interface CaseStore extends CaseState {
 
   /** 清除错误 */
   clearError: () => void;
+
+  /** 清除转换元数据 */
+  clearConversionMeta: () => void;
+
+  /** 清除修复元数据 */
+  clearRepairMeta: () => void;
 }
 
 const initialState: CaseState = {
@@ -86,6 +158,8 @@ export const useCaseStore = create<CaseStore>()(
   subscribeWithSelector(
     immer((set, get) => ({
       ...initialState,
+      currentConversionMeta: null,
+      currentRepairMeta: null,
 
       // ===== 病例操作 =====
 
@@ -184,11 +258,57 @@ export const useCaseStore = create<CaseStore>()(
 
       loadCaseAnnotation: async (casePath: string): Promise<PatientCaseAnnotation | null> => {
         try {
-          const annotation = await get().getCaseAnnotation(casePath);
-          return annotation;
+          // 使用新的带元数据的API
+          const response = await (window as any).electronAPI!.getCaseAnnotationWithMeta(casePath);
+
+          if (response) {
+            // 更新转换元数据 (阶段4: 格式兼容性转换)
+            if (response.conversionMeta) {
+              set((state) => {
+                state.currentConversionMeta = response.conversionMeta;
+              });
+            } else {
+              set((state) => {
+                state.currentConversionMeta = null;
+              });
+            }
+
+            // 更新修复元数据 (阶段5: JSON语法修复)
+            if (response.repairMeta) {
+              set((state) => {
+                state.currentRepairMeta = response.repairMeta;
+              });
+            } else {
+              set((state) => {
+                state.currentRepairMeta = null;
+              });
+            }
+
+            return response.annotation;
+          }
+
+          // 清除元数据当response为空时
+          set((state) => {
+            state.currentConversionMeta = null;
+            state.currentRepairMeta = null;
+          });
+
+          return null;
         } catch (error) {
           console.error('加载病例标注失败:', error);
-          return null;
+          // 设置错误状态，让UI可以显示
+          set((state) => {
+            state.error = error instanceof Error ? error.message : '加载病例标注失败';
+          });
+
+          // 保留回退逻辑，但记录原始错误
+          try {
+            const annotation = await get().getCaseAnnotation(casePath);
+            return annotation;
+          } catch (fallbackError) {
+            console.error('回退加载也失败:', fallbackError);
+            return null;
+          }
         }
       },
 
@@ -475,6 +595,18 @@ export const useCaseStore = create<CaseStore>()(
       clearError: (): void => {
         set((state) => {
           state.error = null;
+        });
+      },
+
+      clearConversionMeta: (): void => {
+        set((state) => {
+          state.currentConversionMeta = null;
+        });
+      },
+
+      clearRepairMeta: (): void => {
+        set((state) => {
+          state.currentRepairMeta = null;
         });
       },
     }))
