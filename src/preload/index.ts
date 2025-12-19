@@ -38,6 +38,11 @@ interface ElectronAPI {
   // File system operations
   scanDirectory: (rootPath: string) => Promise<any[]>;
   getDicomFiles: (dirPath: string) => Promise<string[]>;
+  getCaseInfo: (casePath: string) => Promise<any>;
+  deleteDirectory: (
+    casePath: string,
+    onProgress?: (progress: any) => void
+  ) => Promise<any>;
 
   // DICOM operations
   readDicomFile: (filePath: string) => Promise<any>;
@@ -134,6 +139,47 @@ try {
     // File system operations
     scanDirectory: createIPCHandler('filesystem:scanDirectory'),
     getDicomFiles: createIPCHandler('filesystem:getDicomFiles'),
+    getCaseInfo: createIPCHandler('filesystem:getCaseInfo'),
+
+    /**
+     * 删除病例目录（支持进度回调）
+     * @param casePath 病例目录路径
+     * @param onProgress 进度回调函数（可选）
+     * @returns 删除结果
+     */
+    deleteDirectory: async (casePath: string, onProgress?: (progress: any) => void) => {
+      // 如果提供了进度回调，注册监听器
+      let progressHandler: ((event: any, progress: any) => void) | null = null;
+
+      if (onProgress) {
+        progressHandler = (_event: any, progress: any) => {
+          onProgress(progress);
+        };
+        ipcRenderer.on('filesystem:deleteProgress', progressHandler);
+      }
+
+      try {
+        // 调用删除操作
+        const response = await ipcRenderer.invoke('filesystem:deleteDirectory', casePath);
+
+        // 清理进度监听器
+        if (progressHandler) {
+          ipcRenderer.removeListener('filesystem:deleteProgress', progressHandler);
+        }
+
+        if (!response.success) {
+          throw new ElectronAPIError(response.error || 'Unknown error', 'IPC_ERROR');
+        }
+
+        return response.data;
+      } catch (error) {
+        // 确保在错误情况下也清理监听器
+        if (progressHandler) {
+          ipcRenderer.removeListener('filesystem:deleteProgress', progressHandler);
+        }
+        throw error;
+      }
+    },
 
     // DICOM operations
     readDicomFile: createIPCHandler('filesystem:readDicomFile'),
