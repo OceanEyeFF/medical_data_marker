@@ -6,6 +6,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { validatePath } from '../utils/validation.js';
+import type { DeleteProgress, DeleteResult } from '../../types/fileSystem.js';
 
 export interface ModalityDirectory {
   modalityType: string;
@@ -151,6 +152,123 @@ export class FileSystemService {
       return dicomFiles;
     } catch (error: any) {
       throw new Error(`获取DICOM文件失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 删除病例目录及其所有内容
+   * @param casePath 病例目录路径
+   * @param onProgress 进度回调函数
+   * @returns 删除结果
+   */
+  async deleteDirectory(
+    casePath: string,
+    onProgress?: (progress: DeleteProgress) => void
+  ): Promise<DeleteResult> {
+    const startTime = Date.now();
+
+    try {
+      // 1. 路径安全验证
+      await this.validateDeletePath(casePath);
+
+      // 2. 扫描阶段 - 收集所有文件
+      if (onProgress) {
+        onProgress({
+          total: 0,
+          deleted: 0,
+          currentFile: '',
+          percentage: 0,
+          phase: 'scanning'
+        });
+      }
+
+      const filePaths = await this.scanDirectoryRecursive(casePath);
+      const totalFiles = filePaths.length;
+
+      // 空目录直接删除
+      if (totalFiles === 0) {
+        await fs.rmdir(casePath);
+        return {
+          success: true,
+          deletedPath: casePath,
+          deletedCount: 0,
+          duration: Date.now() - startTime
+        };
+      }
+
+      // 3. 删除阶段 - 逐个删除文件
+      let deletedCount = 0;
+      for (const filePath of filePaths) {
+        try {
+          await fs.unlink(filePath);
+          deletedCount++;
+
+          if (onProgress) {
+            onProgress({
+              total: totalFiles,
+              deleted: deletedCount,
+              currentFile: path.basename(filePath),
+              percentage: Math.floor((deletedCount / totalFiles) * 100),
+              phase: 'deleting'
+            });
+          }
+        } catch (error: any) {
+          console.error(`删除文件失败: ${filePath}`, error);
+          // 继续删除其他文件
+        }
+      }
+
+      // 4. 清理阶段 - 删除空目录
+      if (onProgress) {
+        onProgress({
+          total: totalFiles,
+          deleted: deletedCount,
+          currentFile: '',
+          percentage: 100,
+          phase: 'cleanup'
+        });
+      }
+
+      await this.removeEmptyDirectories(casePath);
+
+      return {
+        success: true,
+        deletedPath: casePath,
+        deletedCount,
+        duration: Date.now() - startTime
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        deletedPath: casePath,
+        deletedCount: 0,
+        duration: Date.now() - startTime,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * 递归删除空目录（从叶子向根）
+   * @param targetPath 目标目录路径
+   */
+  private async removeEmptyDirectories(targetPath: string): Promise<void> {
+    try {
+      // 获取所有子目录
+      const entries = await fs.readdir(targetPath, { withFileTypes: true });
+      const subdirs = entries.filter(e => e.isDirectory());
+
+      // 递归删除子目录
+      for (const subdir of subdirs) {
+        const subdirPath = path.join(targetPath, subdir.name);
+        await this.removeEmptyDirectories(subdirPath);
+      }
+
+      // 尝试删除当前目录（如果为空）
+      await fs.rmdir(targetPath);
+    } catch (error: any) {
+      // 如果目录不为空或其他错误，记录警告
+      console.warn(`无法删除目录: ${targetPath}`, error.message);
     }
   }
 
