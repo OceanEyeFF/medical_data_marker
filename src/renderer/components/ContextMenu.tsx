@@ -9,14 +9,14 @@ import React, { useEffect, useRef } from 'react';
  * 菜单项配置接口
  */
 export interface ContextMenuItem {
-  /** 菜单项文本 */
-  label: string;
+  /** 菜单项文本（分隔线时可选） */
+  label?: string;
 
   /** 图标（可选） */
   icon?: React.ReactNode;
 
-  /** 点击回调 */
-  onClick: () => void;
+  /** 点击回调（分隔线时可选） */
+  onClick?: () => void;
 
   /** 是否禁用 */
   disabled?: boolean;
@@ -178,7 +178,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           <button
             key={`item-${index}`}
             onClick={() => {
-              if (!item.disabled) {
+              if (!item.disabled && item.onClick) {
                 item.onClick();
                 onClose();
               }
@@ -200,7 +200,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 {item.icon}
               </span>
             )}
-            <span className="flex-1">{item.label}</span>
+            <span className="flex-1">{item.label || ''}</span>
           </button>
         );
       })}

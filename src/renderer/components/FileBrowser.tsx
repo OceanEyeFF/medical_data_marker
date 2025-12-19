@@ -6,6 +6,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDicomStore, ModalityDirectory } from '../stores/dicomStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
+import ContextMenu, { ContextMenuItem } from './ContextMenu';
+import DeleteConfirmDialog from './DeleteConfirmDialog';
+import type { CaseInfo } from '../../types/fileSystem';
 
 interface FileBrowserProps {
   workDir: string | null;
@@ -51,6 +54,29 @@ function FileBrowser({
   // ✨ 标注文件检测状态
   const [annotationStatus, setAnnotationStatus] = useState<{[key: string]: boolean}>({});
   const [isDetectingAnnotations, setIsDetectingAnnotations] = useState(false);
+
+  // ✨ 删除功能状态
+  const [contextMenu, setContextMenu] = useState<{
+    visible: boolean;
+    x: number;
+    y: number;
+    modalityType: string;
+    dirId: string;
+  }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    modalityType: '',
+    dirId: ''
+  });
+
+  const [deleteDialog, setDeleteDialog] = useState<{
+    visible: boolean;
+    caseInfo: CaseInfo | null;
+  }>({
+    visible: false,
+    caseInfo: null
+  });
 
   const handleScanDirectory = async () => {
     if (!workDir) {
@@ -137,6 +163,60 @@ function FileBrowser({
       detectAnnotations();
     }
   }, [modalityDirectories, workDir, detectAnnotations]);
+
+  // ✨ 右键菜单处理函数
+  const handleContextMenu = (e: React.MouseEvent, modalityType: string, dirId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    setContextMenu({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+      modalityType,
+      dirId
+    });
+  };
+
+  // ✨ 删除操作处理
+  const handleDeleteClick = async () => {
+    if (!workDir || !contextMenu.modalityType || !contextMenu.dirId) return;
+
+    // 关闭菜单
+    setContextMenu({ ...contextMenu, visible: false });
+
+    // 获取病例信息
+    const casePath = `${workDir}/${contextMenu.modalityType}/${contextMenu.dirId}`;
+
+    try {
+      const caseInfo = await window.electronAPI.getCaseInfo(casePath);
+      setDeleteDialog({
+        visible: true,
+        caseInfo
+      });
+    } catch (error: any) {
+      console.error('获取病例信息失败:', error);
+      setError(error.message || '无法获取病例信息');
+    }
+  };
+
+  // ✨ 删除成功回调
+  const handleDeleteSuccess = async () => {
+    // 关闭对话框
+    setDeleteDialog({ visible: false, caseInfo: null });
+
+    // 刷新病例列表
+    await handleScanDirectory();
+
+    // 提示成功（可选）
+    console.log('删除成功，已刷新列表');
+  };
+
+  // ✨ 删除失败回调
+  const handleDeleteError = (error: string) => {
+    console.error('删除失败:', error);
+    setError(error);
+  };
 
   return (
     <div className="file-browser flex-1 bg-white border-r border-gray-200 flex flex-col h-full">
@@ -268,11 +348,50 @@ function FileBrowser({
                 selectedDirId={selectedDirId}
                 onSelectDir={(dirId) => handleSelectDir(modality, dirId, index)}
                 annotationStatus={annotationStatus}
+                onContextMenu={handleContextMenu}
               />
             ))}
           </div>
         )}
       </div>
+
+      {/* ✨ 右键菜单 */}
+      <ContextMenu
+        items={[
+          {
+            label: '打开病例',
+            icon: <span>📂</span>,
+            onClick: () => {
+              if (contextMenu.modalityType && contextMenu.dirId) {
+                const modality = modalityDirectories.find(m => m.modalityType === contextMenu.modalityType);
+                if (modality) {
+                  const index = modalityDirectories.indexOf(modality);
+                  handleSelectDir(modality, contextMenu.dirId, index);
+                }
+              }
+            }
+          },
+          { divider: true },
+          {
+            label: '删除病例',
+            icon: <span>🗑️</span>,
+            onClick: handleDeleteClick,
+            danger: true
+          }
+        ]}
+        position={{ x: contextMenu.x, y: contextMenu.y }}
+        visible={contextMenu.visible}
+        onClose={() => setContextMenu({ ...contextMenu, visible: false })}
+      />
+
+      {/* ✨ 删除确认对话框 */}
+      <DeleteConfirmDialog
+        caseInfo={deleteDialog.caseInfo}
+        visible={deleteDialog.visible}
+        onClose={() => setDeleteDialog({ visible: false, caseInfo: null })}
+        onSuccess={handleDeleteSuccess}
+        onError={handleDeleteError}
+      />
     </div>
   );
 }
@@ -283,9 +402,10 @@ interface ModalityItemProps {
   onSelectDir: (dirId: string) => void;
   selectedDirId: string | null;
   annotationStatus: {[key: string]: boolean};
+  onContextMenu: (e: React.MouseEvent, modalityType: string, dirId: string) => void;
 }
 
-function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId, annotationStatus }: ModalityItemProps) {
+function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId, annotationStatus, onContextMenu }: ModalityItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   // 普通子目录列表组件（完整显示所有目录）
@@ -318,6 +438,7 @@ function ModalityItem({ modality, isSelected, onSelectDir, selectedDirId, annota
                   e.stopPropagation();
                   onSelectDir(dirId);
                 }}
+                onContextMenu={(e) => onContextMenu(e, modality.modalityType, dirId)}
               >
                 <div className="flex items-center">
                   <span className="mr-2">{isCurrentDir ? '🔹' : '📁'}</span>
