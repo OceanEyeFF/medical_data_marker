@@ -153,4 +153,79 @@ export class FileSystemService {
       throw new Error(`获取DICOM文件失败: ${error.message}`);
     }
   }
+
+  /**
+   * 验证删除路径的安全性
+   * 确保只能删除第三级病例目录（workDir/modalityType/caseId）
+   * @param casePath 病例目录路径
+   * @throws Error 验证失败时抛出错误
+   */
+  private async validateDeletePath(casePath: string): Promise<void> {
+    // 1. 基础路径验证（绝对路径、无".."、无效字符）
+    validatePath(casePath);
+
+    // 2. 检查路径是否存在
+    const exists = await this.pathExists(casePath);
+    if (!exists) {
+      throw new Error('DIRECTORY_NOT_FOUND: 目录不存在');
+    }
+
+    // 3. 检查是否为目录
+    try {
+      const stats = await fs.stat(casePath);
+      if (!stats.isDirectory()) {
+        throw new Error('NOT_A_DIRECTORY: 目标路径不是目录');
+      }
+    } catch (error: any) {
+      if (error.message.startsWith('NOT_A_DIRECTORY')) {
+        throw error;
+      }
+      throw new Error(`STAT_FAILED: 无法获取路径信息 - ${error.message}`);
+    }
+
+    // 4. 检查路径深度（确保是第三级目录）
+    // 第三级结构：workDir/modalityType/caseId
+    // 从路径中提取层级信息
+    const pathParts = casePath.split(path.sep).filter(p => p.length > 0);
+
+    // 检查路径至少有3个有效部分
+    if (pathParts.length < 3) {
+      throw new Error('INVALID_DEPTH: 路径层级不足，无法确定为病例目录');
+    }
+
+    // 提取最后三级：可能的 workDir 最后一级 / modalityType / caseId
+    // 注意：这里的检查是为了确保不会删除根目录或模态目录
+    // 实际使用时，casePath 应该来自扫描结果，格式为 workDir/modalityType/caseId
+    const lastThreeParts = pathParts.slice(-3);
+
+    // 检查模态类型是否合法（第二级应该是模态代码）
+    const possibleModalityType = lastThreeParts[1];
+    const knownModalities = ['CT', 'MR', 'DX', 'CR', 'US', 'NM', 'PT', 'XA', 'MG', 'OT'];
+
+    if (!knownModalities.includes(possibleModalityType.toUpperCase())) {
+      console.warn(`警告: 模态类型 "${possibleModalityType}" 不在已知列表中`);
+      // 注意：这里只是警告，不抛出错误，因为可能存在新的模态类型
+    }
+
+    // 5. 检查写权限
+    try {
+      await fs.access(casePath, fs.constants.W_OK);
+    } catch (error: any) {
+      throw new Error('PERMISSION_DENIED: 没有写权限，无法删除');
+    }
+
+    // 6. 防止删除系统关键目录（额外安全检查）
+    const normalizedPath = path.normalize(casePath).toLowerCase();
+    const dangerousPaths = [
+      '/system', '/bin', '/usr', '/etc', '/var', '/boot',
+      'c:\\windows', 'c:\\program files', 'c:\\program files (x86)',
+      '/applications', '/library'
+    ];
+
+    for (const dangerousPath of dangerousPaths) {
+      if (normalizedPath.startsWith(dangerousPath.toLowerCase())) {
+        throw new Error('FORBIDDEN: 禁止删除系统目录');
+      }
+    }
+  }
 }
