@@ -155,6 +155,44 @@ export class FileSystemService {
   }
 
   /**
+   * 递归扫描目录，收集所有文件路径
+   * @param dirPath 目录路径
+   * @returns 所有文件的绝对路径数组
+   */
+  private async scanDirectoryRecursive(dirPath: string): Promise<string[]> {
+    const filePaths: string[] = [];
+
+    /**
+     * 递归扫描函数（深度优先遍历）
+     * @param currentPath 当前扫描路径
+     */
+    async function scan(currentPath: string): Promise<void> {
+      try {
+        const entries = await fs.readdir(currentPath, { withFileTypes: true });
+
+        for (const entry of entries) {
+          const fullPath = path.join(currentPath, entry.name);
+
+          if (entry.isFile()) {
+            // 收集文件路径
+            filePaths.push(fullPath);
+          } else if (entry.isDirectory()) {
+            // 递归扫描子目录
+            await scan(fullPath);
+          }
+          // 忽略符号链接和其他特殊文件类型
+        }
+      } catch (error: any) {
+        // 如果某个子目录无法访问，记录警告但继续扫描其他部分
+        console.warn(`扫描目录时出错: ${currentPath}`, error.message);
+      }
+    }
+
+    await scan(dirPath);
+    return filePaths;
+  }
+
+  /**
    * 验证删除路径的安全性
    * 确保只能删除第三级病例目录（workDir/modalityType/caseId）
    * @param casePath 病例目录路径
