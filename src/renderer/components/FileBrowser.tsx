@@ -45,7 +45,8 @@ function FileBrowser({
     setModalityDirectories,
     setSelectedModality,
     setLoading,
-    setError
+    setError,
+    requestAbort // ✅ 导入终止方法（优化2）
   } = useDicomStore();
 
   const isElectronReady = useElectronAPI();
@@ -194,6 +195,10 @@ function FileBrowser({
     const casePath = `${workDir}/${contextMenu.modalityType}/${contextMenu.dirId}`;
 
     try {
+      // ✅ 终止该路径的DCM读取（如果正在进行）
+      requestAbort(casePath);
+      console.log('[FileBrowser] ⛔ 已请求终止DCM读取:', casePath);
+
       const caseInfo = await window.electronAPI.getCaseInfo(casePath);
       setDeleteDialog({
         visible: true,
