@@ -437,10 +437,12 @@ export class DicomService {
 
     // 报告无效文件
     if (invalidFiles.length > 0) {
-      console.warn(`发现 ${invalidFiles.length} 个无效DICOM文件，已自动过滤:`);
+      console.warn(`❌ 发现 ${invalidFiles.length} 个无效DICOM文件:`);
       invalidFiles.forEach(f => {
-        console.warn(`  - ${f.path}: ${f.reason}`);
+        console.warn(`  📄 ${f.path}`);
+        console.warn(`     原因: ${f.reason}`);
       });
+      console.warn(`如果这是误判，请检查文件格式是否被正确识别喵~`);
     }
 
     // 报告成功解析的文件格式统计
