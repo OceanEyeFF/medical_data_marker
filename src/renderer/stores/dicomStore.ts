@@ -20,10 +20,22 @@ export interface DicomMetadata {
   rescaleSlope: number;
 }
 
+/**
+ * DICOM 格式类型
+ */
+export enum DicomFormatType {
+  /** 标准 DICOM P10 格式（有 DICM 前缀） */
+  P10 = 'p10',
+  /** 裸 DICOM 数据（无 DICM 前缀） */
+  RAW = 'raw'
+}
+
 export interface DicomData {
   filePath: string;
   imageId: string;  // 注册到cornerstone的imageId
   metadata: DicomMetadata;
+  /** 数据来源格式 */
+  formatType?: DicomFormatType;
 }
 
 export interface DicomSequence {

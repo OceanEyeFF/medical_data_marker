@@ -20,9 +20,37 @@ export interface DicomMetadata {
   rescaleSlope: number;
 }
 
+/**
+ * DICOM 格式类型枚举
+ */
+export enum DicomFormatType {
+  /** 标准 DICOM P10 格式（有 DICM 前缀） */
+  P10 = 'p10',
+  /** 裸 DICOM 数据（无 DICM 前缀，需要指定传输语法） */
+  RAW = 'raw',
+  /** 无效的 DICOM 文件 */
+  INVALID = 'invalid'
+}
+
+/**
+ * DICOM 格式检测结果
+ */
+export interface DicomFormatResult {
+  /** 格式类型 */
+  formatType: DicomFormatType;
+  /** 是否为有效的 DICOM 文件 */
+  isValid: boolean;
+  /** 文件大小（字节） */
+  fileSize: number;
+  /** 附加信息或警告消息 */
+  message?: string;
+}
+
 export interface DicomData {
   filePath: string;
   metadata: DicomMetadata;
+  /** 标记数据来源格式（用于调试和兼容处理） */
+  formatType?: DicomFormatType;
 }
 
 export interface DicomSequence {
@@ -38,7 +66,12 @@ export class DicomService {
    * @param filePath 文件路径
    * @returns 是否为有效DICOM文件
    */
-  async isValidDicomFile(filePath: string): Promise<boolean> {
+  /**
+   * 检测 DICOM 文件格式类型
+   * @param filePath 文件路径
+   * @returns 格式检测结果
+   */
+  async detectDicomFormat(filePath: string): Promise<DicomFormatResult> {
     const fs = await import('fs/promises');
 
     try {
@@ -47,24 +80,73 @@ export class DicomService {
 
       // 检查文件大小（至少132字节）
       if (buffer.length < 132) {
-        console.warn(`文件太小，不是有效的DICOM文件: ${filePath} (${buffer.length} bytes)`);
-        return false;
+        return {
+          formatType: DicomFormatType.INVALID,
+          isValid: false,
+          fileSize: buffer.length,
+          message: '文件太小，不是有效的DICOM文件'
+        };
       }
 
       // 检查DICM标识符（位置128-132）
       const dicmHeader = buffer.subarray(128, 132).toString('ascii');
-      if (dicmHeader !== 'DICM') {
-        console.warn(`不是有效的DICOM P10格式: ${filePath}, 前缀: "${dicmHeader}"`);
-        return false;
+      if (dicmHeader === 'DICM') {
+        return {
+          formatType: DicomFormatType.P10,
+          isValid: true,
+          fileSize: buffer.length,
+          message: '标准DICOM P10格式'
+        };
       }
 
-      return true;
+      // 没有 DICM 前缀，可能是裸 DICOM 数据
+      // 尝试读取前几个字节检查是否是有效的 DICOM 元素开头
+      const firstTag = buffer.subarray(0, 4);
+      const groupNumber = firstTag.readUInt16BE(0);
+      const elementNumber = firstTag.readUInt16BE(2);
+
+      // 有效的 DICOM 元素 group 和 element 应该是偶数
+      if (groupNumber % 2 === 0 && elementNumber % 2 === 0) {
+        return {
+          formatType: DicomFormatType.RAW,
+          isValid: true,
+          fileSize: buffer.length,
+          message: '裸DICOM数据（无P10前缀），将使用Implicit VR Little Endian解析'
+        };
+      }
+
+      return {
+        formatType: DicomFormatType.INVALID,
+        isValid: false,
+        fileSize: buffer.length,
+        message: '不是有效的DICOM文件格式'
+      };
     } catch (error: any) {
-      console.warn(`验证DICOM文件失败: ${filePath}`, error);
-      return false;
+      return {
+        formatType: DicomFormatType.INVALID,
+        isValid: false,
+        fileSize: 0,
+        message: `格式检测失败: ${error.message}`
+      };
     }
   }
 
+  /**
+   * 验证DICOM文件是否有效（兼容旧接口）
+   * @param filePath 文件路径
+   * @returns 是否为有效DICOM文件
+   * @deprecated 请使用 detectDicomFormat 方法获取更详细的信息
+   */
+  async isValidDicomFile(filePath: string): Promise<boolean> {
+    const result = await this.detectDicomFormat(filePath);
+    return result.isValid;
+  }
+
+  /**
+   * 读取DICOM文件
+   * @param filePath 文件路径
+   * @returns DICOM数据
+   */
   /**
    * 读取DICOM文件
    * @param filePath 文件路径
@@ -74,17 +156,32 @@ export class DicomService {
     const fs = await import('fs/promises');
 
     try {
-      // 1. 首先验证文件是否为有效DICOM格式
-      const isValid = await this.isValidDicomFile(filePath);
-      if (!isValid) {
-        throw new Error(`不是有效的DICOM P10格式文件: ${filePath}`);
+      // 1. 检测文件格式类型
+      const formatResult = await this.detectDicomFormat(filePath);
+      if (!formatResult.isValid) {
+        throw new Error(`不是有效的DICOM文件: ${formatResult.message} (${filePath})`);
       }
 
       // 读取文件
       const buffer = await fs.readFile(filePath);
 
-      // 解析DICOM文件
-      const dataSet = dicomParser.parseDicom(buffer);
+      // 2. 根据格式类型选择解析方式
+      let dataSet: dicomParser.DataSet;
+      let formatType: DicomFormatType;
+
+      if (formatResult.formatType === DicomFormatType.P10) {
+        // 标准 P10 格式，直接解析
+        dataSet = dicomParser.parseDicom(buffer);
+        formatType = DicomFormatType.P10;
+      } else {
+        // 裸 DICOM 数据，使用 Implicit VR Little Endian 传输语法
+        // 注意：裸 DICOM 数据没有元信息头，解析时需要指定传输语法
+        dataSet = dicomParser.parseDicom(buffer, {
+          TransferSyntaxUID: '1.2.840.10008.1.2'
+        });
+        formatType = DicomFormatType.RAW;
+        console.warn(`使用裸DICOM解析模式读取文件: ${filePath}`);
+      }
 
       // 提取元数据（仅提取技术参数，不提取患者敏感信息）
       const metadata: DicomMetadata = {
@@ -104,7 +201,8 @@ export class DicomService {
 
       return {
         filePath,
-        metadata
+        metadata,
+        formatType
       };
     } catch (error: any) {
       throw new Error(`解析DICOM文件失败: ${error.message}`);
@@ -220,27 +318,39 @@ export class DicomService {
    * @param filePaths 文件路径数组
    * @returns 排序后的DICOM序列
    */
+  /**
+   * 读取多个DICOM文件并排序
+   * @param filePaths 文件路径数组
+   * @returns 排序后的DICOM序列
+   */
   async readAndSortDicomFiles(filePaths: string[]): Promise<DicomSequence[]> {
     // 并行读取DICOM文件（限制并发数）
     const BATCH_SIZE = 5;
     const results: DicomData[] = [];
-    const invalidFiles: string[] = [];
+    const invalidFiles: { path: string; reason: string }[] = [];
 
     for (let i = 0; i < filePaths.length; i += BATCH_SIZE) {
       const batch = filePaths.slice(i, i + BATCH_SIZE);
       const batchPromises = batch.map(async (filePath) => {
         try {
-          // 1. 首先验证文件是否为有效DICOM格式
-          const isValid = await this.isValidDicomFile(filePath);
-          if (!isValid) {
-            invalidFiles.push(filePath);
+          // 1. 先检测文件格式
+          const formatResult = await this.detectDicomFormat(filePath);
+          if (!formatResult.isValid) {
+            invalidFiles.push({
+              path: filePath,
+              reason: formatResult.message || '未知原因'
+            });
             return null;
           }
 
-          // 2. 如果验证通过，则解析文件
+          // 2. 如果格式有效，则解析文件
           return await this.readDicomFile(filePath);
-        } catch (error) {
+        } catch (error: any) {
           console.warn(`文件读取失败: ${filePath}`, error);
+          invalidFiles.push({
+            path: filePath,
+            reason: error.message
+          });
           return null;
         }
       });
@@ -251,12 +361,22 @@ export class DicomService {
 
     // 报告无效文件
     if (invalidFiles.length > 0) {
-      console.warn(`发现 ${invalidFiles.length} 个无效DICOM文件，已自动过滤:`, invalidFiles);
+      console.warn(`发现 ${invalidFiles.length} 个无效DICOM文件，已自动过滤:`);
+      invalidFiles.forEach(f => {
+        console.warn(`  - ${f.path}: ${f.reason}`);
+      });
+    }
+
+    // 报告成功解析的文件格式统计
+    const p10Count = results.filter(r => r.formatType === DicomFormatType.P10).length;
+    const rawCount = results.filter(r => r.formatType === DicomFormatType.RAW).length;
+    if (rawCount > 0) {
+      console.info(`成功解析: ${p10Count} 个P10格式文件, ${rawCount} 个裸DICOM格式文件`);
     }
 
     // 如果没有有效文件，抛出错误
     if (results.length === 0) {
-      throw new Error('没有找到任何有效的DICOM文件。请确保文件是标准的DICOM P10格式。');
+      throw new Error('没有找到任何有效的DICOM文件。请确保文件是有效的DICOM格式。');
     }
 
     return this.sortDicomFiles(results);
