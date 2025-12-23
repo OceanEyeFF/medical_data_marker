@@ -71,11 +71,16 @@ export class DicomService {
    * @param filePath 文件路径
    * @returns 格式检测结果
    */
+  /**
+   * 检测 DICOM 文件格式类型
+   * @param filePath 文件路径
+   * @returns 格式检测结果
+   */
   async detectDicomFormat(filePath: string): Promise<DicomFormatResult> {
     const fs = await import('fs/promises');
 
     try {
-      // 读取文件前132字节（DICOM P10标识符位置）
+      // 读取文件前256字节以获取更多上下文信息
       const buffer = await fs.readFile(filePath);
 
       // 检查文件大小（至少132字节）
@@ -91,11 +96,29 @@ export class DicomService {
       // 检查DICM标识符（位置128-132）
       const dicmHeader = buffer.subarray(128, 132).toString('ascii');
       if (dicmHeader === 'DICM') {
+        // 尝试读取文件中的传输语法UID（如果可能）
+        let transferSyntax = 'unknown';
+        try {
+          // 从位置 132 开始读取 TransferSyntaxUID (0002,0010)
+          // 这是一个 UI VR，长度通常是 17-64 字节
+          const metaBuffer = buffer.subarray(132, 132 + 64);
+          // 查找 0002,0010 的位置
+          const tsPosition = metaBuffer.indexOf(Buffer.from([0x00, 0x02, 0x00, 0x10]));
+          if (tsPosition !== -1 && tsPosition + 8 < metaBuffer.length) {
+            const tsLength = metaBuffer.readUInt16BE(tsPosition + 4);
+            if (tsLength > 0 && tsPosition + 8 + tsLength <= metaBuffer.length) {
+              transferSyntax = metaBuffer.toString('ascii', tsPosition + 8, tsPosition + 8 + tsLength).trim();
+            }
+          }
+        } catch (e) {
+          // 忽略读取错误
+        }
+
         return {
           formatType: DicomFormatType.P10,
           isValid: true,
           fileSize: buffer.length,
-          message: '标准DICOM P10格式'
+          message: `标准DICOM P10格式 (TransferSyntax: ${transferSyntax})`
         };
       }
 
@@ -152,6 +175,11 @@ export class DicomService {
    * @param filePath 文件路径
    * @returns DICOM数据
    */
+  /**
+   * 读取DICOM文件
+   * @param filePath 文件路径
+   * @returns DICOM数据
+   */
   async readDicomFile(filePath: string): Promise<DicomData> {
     const fs = await import('fs/promises');
 
@@ -166,43 +194,91 @@ export class DicomService {
       const buffer = await fs.readFile(filePath);
 
       // 2. 根据格式类型选择解析方式
-      let dataSet: dicomParser.DataSet;
-      let formatType: DicomFormatType;
+      let dataSet: dicomParser.DataSet | undefined;
+      let formatType: DicomFormatType | undefined;
 
       if (formatResult.formatType === DicomFormatType.P10) {
         // 标准 P10 格式，直接解析
-        dataSet = dicomParser.parseDicom(buffer);
-        formatType = DicomFormatType.P10;
+        // dicom-parser 会自动从文件头读取 TransferSyntaxUID
+        try {
+          dataSet = dicomParser.parseDicom(buffer);
+          formatType = DicomFormatType.P10;
+        } catch (parseError: any) {
+          // 如果 P10 解析失败，尝试作为裸 DICOM 解析
+          console.warn(`P10格式解析失败，尝试裸DICOM解析: ${filePath}`, parseError.message);
+          
+          // 尝试多种传输语法
+          const syntaxes = [
+            '1.2.840.10008.1.2',    // Implicit VR Little Endian
+            '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
+          ];
+          
+          for (const ts of syntaxes) {
+            try {
+              dataSet = dicomParser.parseDicom(buffer, {
+                TransferSyntaxUID: ts
+              });
+              console.warn(`使用传输语法 ${ts} 成功解析: ${filePath}`);
+              formatType = DicomFormatType.RAW;
+              break;
+            } catch (e: any) {
+              // 尝试下一个语法
+              console.warn(`传输语法 ${ts} 失败:`, e.message);
+            }
+          }
+          
+          if (!dataSet) {
+            throw new Error(`P10格式解析失败，尝试所有传输语法均失败: ${parseError.message}`);
+          }
+        }
       } else {
         // 裸 DICOM 数据，使用 Implicit VR Little Endian 传输语法
         // 注意：裸 DICOM 数据没有元信息头，解析时需要指定传输语法
-        dataSet = dicomParser.parseDicom(buffer, {
-          TransferSyntaxUID: '1.2.840.10008.1.2'
-        });
-        formatType = DicomFormatType.RAW;
-        console.warn(`使用裸DICOM解析模式读取文件: ${filePath}`);
+        const syntaxes = [
+          '1.2.840.10008.1.2',    // Implicit VR Little Endian (最常用)
+          '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
+        ];
+        
+        for (const ts of syntaxes) {
+          try {
+            dataSet = dicomParser.parseDicom(buffer, {
+              TransferSyntaxUID: ts
+            });
+            console.info(`使用传输语法 ${ts} 成功解析裸DICOM文件: ${filePath}`);
+            formatType = DicomFormatType.RAW;
+            break;
+          } catch (e: any) {
+            // 尝试下一个语法
+          }
+        }
+        
+        if (!dataSet) {
+          throw new Error(`无法使用任何传输语法解析此DICOM文件`);
+        }
       }
 
-      // 提取元数据（仅提取技术参数，不提取患者敏感信息）
+      // 3. 提取元数据（仅提取技术参数，不提取患者敏感信息）
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const metadata: DicomMetadata = {
-        seriesInstanceUID: dataSet.string('x0020000e') || '',
-        seriesDescription: dataSet.string('x0008103e') || '未命名序列',
-        instanceNumber: parseInt(dataSet.string('x00200013') || '0'),
-        imagePosition: this.parseFloatArray(dataSet.string('x00200032')),
-        imageOrientation: this.parseFloatArray(dataSet.string('x00200037')),
-        modality: dataSet.string('x00080060') || 'UNKNOWN',
-        seriesNumber: parseInt(dataSet.string('x00200011') || '0'),
-        imageType: dataSet.string('x00080008') || '',
-        windowCenter: this.parseFloatArray(dataSet.string('x00201050')),
-        windowWidth: this.parseFloatArray(dataSet.string('x00201051')),
-        rescaleIntercept: parseFloat(dataSet.string('x00281052') || '0'),
-        rescaleSlope: parseFloat(dataSet.string('x00281053') || '1')
+        seriesInstanceUID: dataSet!.string('x0020000e') || '',
+        seriesDescription: dataSet!.string('x0008103e') || '未命名序列',
+        instanceNumber: parseInt(dataSet!.string('x00200013') || '0'),
+        imagePosition: this.parseFloatArray(dataSet!.string('x00200032')),
+        imageOrientation: this.parseFloatArray(dataSet!.string('x00200037')),
+        modality: dataSet!.string('x00080060') || 'UNKNOWN',
+        seriesNumber: parseInt(dataSet!.string('x00200011') || '0'),
+        imageType: dataSet!.string('x00080008') || '',
+        windowCenter: this.parseFloatArray(dataSet!.string('x00201050')),
+        windowWidth: this.parseFloatArray(dataSet!.string('x00201051')),
+        rescaleIntercept: parseFloat(dataSet!.string('x00281052') || '0'),
+        rescaleSlope: parseFloat(dataSet!.string('x00281053') || '1')
       };
 
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       return {
         filePath,
         metadata,
-        formatType
+        formatType: formatType!
       };
     } catch (error: any) {
       throw new Error(`解析DICOM文件失败: ${error.message}`);
