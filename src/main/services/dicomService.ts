@@ -196,6 +196,7 @@ export class DicomService {
       // 2. 根据格式类型选择解析方式
       let dataSet: dicomParser.DataSet | undefined;
       let formatType: DicomFormatType | undefined;
+      let isPartialParse = false; // 标记是否是部分解析
 
       if (formatResult.formatType === DicomFormatType.P10) {
         // 标准 P10 格式，直接解析
@@ -204,35 +205,53 @@ export class DicomService {
           dataSet = dicomParser.parseDicom(buffer);
           formatType = DicomFormatType.P10;
         } catch (parseError) {
-          // 如果 P10 解析失败，尝试作为裸 DICOM 解析
-          // 注意：parseError 可能是 undefined 或 Error 对象
-          const errorMsg = parseError instanceof Error ? parseError.message : String(parseError);
-          console.warn(`P10格式解析失败，尝试裸DICOM解析: ${filePath}`, errorMsg || '<无错误消息>');
+          // 注意：dicom-parser 在解析失败时，错误对象中可能包含部分解析的 dataSet
+          // 这种情况发生在 JPEG 压缩等封装格式中 - 元数据已解析，但像素数据解析失败
+          const errorObj = parseError as any;
 
-          // 尝试多种传输语法
-          const syntaxes = [
-            '1.2.840.10008.1.2',    // Implicit VR Little Endian
-            '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
-          ];
+          // 检查是否有部分解析的 dataSet
+          if (errorObj?.dataSet) {
+            console.warn(`⚠️ dicom-parser 部分解析成功（像素数据解析失败）: ${filePath}`);
+            dataSet = errorObj.dataSet;
+            formatType = DicomFormatType.P10;
+            isPartialParse = true; // 标记为部分解析
+          } else {
+            // 如果没有部分 dataSet，尝试多种传输语法
+            console.warn(`P10格式解析失败，尝试裸DICOM解析: ${filePath}`, errorObj?.exception || '<无错误消息>');
 
-          for (const ts of syntaxes) {
-            try {
-              dataSet = dicomParser.parseDicom(buffer, {
-                TransferSyntaxUID: ts
-              });
-              console.warn(`使用传输语法 ${ts} 成功解析: ${filePath}`);
-              formatType = DicomFormatType.RAW;
-              break;
-            } catch (e) {
-              const eMsg = e instanceof Error ? e.message : String(e);
-              console.warn(`传输语法 ${ts} 失败: ${eMsg || '<无错误消息>'}`);
+            // 尝试多种传输语法
+            const syntaxes = [
+              '1.2.840.10008.1.2',    // Implicit VR Little Endian
+              '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
+            ];
+
+            for (const ts of syntaxes) {
+              try {
+                dataSet = dicomParser.parseDicom(buffer, {
+                  TransferSyntaxUID: ts
+                });
+                console.warn(`使用传输语法 ${ts} 成功解析: ${filePath}`);
+                formatType = DicomFormatType.RAW;
+                break;
+              } catch (e: any) {
+                // 检查是否有部分解析的 dataSet
+                if (e?.dataSet) {
+                  console.warn(`使用传输语法 ${ts} 部分解析成功: ${filePath}`);
+                  dataSet = e.dataSet;
+                  formatType = DicomFormatType.RAW;
+                  isPartialParse = true; // 标记为部分解析
+                  break;
+                }
+                const eMsg = e instanceof Error ? e.message : String(e);
+                console.warn(`传输语法 ${ts} 失败: ${eMsg || '<无错误消息>'}`);
+              }
             }
-          }
 
-          if (!dataSet) {
-            // 不抛出错误，而是返回最小元数据，让 Cornerstone3D 尝试原生解析
-            console.warn(`⚠️ dicom-parser 无法解析此文件，将由 Cornerstone3D 原生解析: ${filePath}`);
-            return this.createMinimalDicomData(filePath, formatResult.formatType);
+            if (!dataSet) {
+              // 不抛出错误，而是返回最小元数据，让 Cornerstone3D 尝试原生解析
+              console.warn(`⚠️ dicom-parser 无法解析此文件，将由 Cornerstone3D 原生解析: ${filePath}`);
+              return this.createMinimalDicomData(filePath, formatResult.formatType);
+            }
           }
         }
       } else {
@@ -265,20 +284,28 @@ export class DicomService {
 
       // 3. 提取元数据（仅提取技术参数，不提取患者敏感信息）
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const metadata: DicomMetadata = {
-        seriesInstanceUID: dataSet!.string('x0020000e') || '',
-        seriesDescription: dataSet!.string('x0008103e') || '未命名序列',
-        instanceNumber: parseInt(dataSet!.string('x00200013') || '0'),
-        imagePosition: this.parseFloatArray(dataSet!.string('x00200032')),
-        imageOrientation: this.parseFloatArray(dataSet!.string('x00200037')),
-        modality: dataSet!.string('x00080060') || 'UNKNOWN',
-        seriesNumber: parseInt(dataSet!.string('x00200011') || '0'),
-        imageType: dataSet!.string('x00080008') || '',
-        windowCenter: this.parseFloatArray(dataSet!.string('x00201050')),
-        windowWidth: this.parseFloatArray(dataSet!.string('x00201051')),
-        rescaleIntercept: parseFloat(dataSet!.string('x00281052') || '0'),
-        rescaleSlope: parseFloat(dataSet!.string('x00281053') || '1')
-      };
+      let metadata: DicomMetadata;
+
+      if (isPartialParse) {
+        // 部分解析时使用专门的方法（可从字节提取缺失的 TransferSyntaxUID）
+        metadata = this.extractMetadataFromPartialDataSet(dataSet!, buffer);
+      } else {
+        // 完全解析时直接提取
+        metadata = {
+          seriesInstanceUID: dataSet!.string('x0020000e') || '',
+          seriesDescription: dataSet!.string('x0008103e') || '未命名序列',
+          instanceNumber: parseInt(dataSet!.string('x00200013') || '0'),
+          imagePosition: this.parseFloatArray(dataSet!.string('x00200032')),
+          imageOrientation: this.parseFloatArray(dataSet!.string('x00200037')),
+          modality: dataSet!.string('x00080060') || 'UNKNOWN',
+          seriesNumber: parseInt(dataSet!.string('x00200011') || '0'),
+          imageType: dataSet!.string('x00080008') || '',
+          windowCenter: this.parseFloatArray(dataSet!.string('x00201050')),
+          windowWidth: this.parseFloatArray(dataSet!.string('x00201051')),
+          rescaleIntercept: parseFloat(dataSet!.string('x00281052') || '0'),
+          rescaleSlope: parseFloat(dataSet!.string('x00281053') || '1')
+        };
+      }
 
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       return {
@@ -299,6 +326,83 @@ export class DicomService {
   private parseFloatArray(str: string | undefined): number[] {
     if (!str) return [];
     return str.split('\\').map(val => parseFloat(val.trim())).filter(val => !isNaN(val));
+  }
+
+  /**
+   * 从字节缓冲区提取 TransferSyntaxUID
+   * 用于 dicom-parser 部分解析失败时获取压缩格式信息
+   * @param buffer 文件字节缓冲区
+   * @returns TransferSyntaxUID 或 undefined
+   */
+  private extractTransferSyntaxUID(buffer: Buffer): string | undefined {
+    try {
+      // DICOM P10 元信息头从偏移 132 开始
+      // 元信息头长度不固定，需要搜索更大的范围
+      const metaStart = 132;
+      // 扩大搜索范围到 512 字节，确保找到 TransferSyntaxUID
+      const metaEnd = Math.min(metaStart + 512, buffer.length);
+
+      // 使用正则表达式在元信息头区域搜索 Transfer Syntax UID
+      // 格式: 1.2.840.10008.1.2.x 或 1.2.840.10008.1.2.4.x (压缩格式)
+      const metaBuffer = buffer.slice(metaStart, metaEnd);
+      const metaAscii = metaBuffer.toString('ascii');
+
+      // 优先匹配 Transfer Syntax UID (1.2.840.10008.1.2.x 或 1.2.840.10008.1.2.4.x)
+      const tsMatch = metaAscii.match(/1\.2\.840\.10008\.1\.2(?:\.[0-9]+)?/);
+      if (tsMatch) {
+        // 尝试找到完整的 UID（可能包含更多数字）
+        const fullMatch = metaAscii.match(/1\.2\.840\.10008\.1\.2\.[0-9\.]+/);
+        return fullMatch ? fullMatch[0] : tsMatch[0];
+      }
+
+      // 备选：匹配任何 DICOM UID
+      const fallbackMatch = metaAscii.match(/1\.2\.840\.10008\.[0-9\.]+/);
+      return fallbackMatch ? fallbackMatch[0] : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * 从部分解析的 dataSet 中安全提取元数据
+   * 处理 dicom-parser 部分失败的情况（如 JPEG 压缩文件）
+   * @param dataSet 部分解析的 dataSet
+   * @param buffer 原始文件缓冲区（用于提取缺失的元数据）
+   * @returns 提取的元数据
+   */
+  private extractMetadataFromPartialDataSet(dataSet: any, buffer: Buffer): DicomMetadata {
+    // 首先尝试从 dataSet 提取
+    const seriesInstanceUID = dataSet.string('x0020000e') || '';
+    const seriesDescription = dataSet.string('x0008103e') || '未命名序列';
+    const modality = dataSet.string('x00080060') || 'UNKNOWN';
+
+    // 尝试提取 TransferSyntaxUID（如果 dataSet 中没有，从字节中提取）
+    let transferSyntaxUID = dataSet.string('x00020010');
+    if (!transferSyntaxUID && buffer) {
+      transferSyntaxUID = this.extractTransferSyntaxUID(buffer);
+    }
+
+    const metadata: DicomMetadata = {
+      seriesInstanceUID,
+      seriesDescription,
+      instanceNumber: parseInt(dataSet.string('x00200013') || '0'),
+      imagePosition: this.parseFloatArray(dataSet.string('x00200032')),
+      imageOrientation: this.parseFloatArray(dataSet.string('x00200037')),
+      modality,
+      seriesNumber: parseInt(dataSet.string('x00200011') || '0'),
+      imageType: dataSet.string('x00080008') || '',
+      windowCenter: this.parseFloatArray(dataSet.string('x00201050')),
+      windowWidth: this.parseFloatArray(dataSet.string('x00201051')),
+      rescaleIntercept: parseFloat(dataSet.string('x00281052') || '0'),
+      rescaleSlope: parseFloat(dataSet.string('x00281053') || '1')
+    };
+
+    // 如果 TransferSyntaxUID 表明是压缩格式，记录日志
+    if (transferSyntaxUID && transferSyntaxUID.includes('1.2.840.10008.1.2.4')) {
+      console.log(`[DicomService] 检测到压缩格式: ${transferSyntaxUID}`);
+    }
+
+    return metadata;
   }
 
   /**
