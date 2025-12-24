@@ -203,16 +203,18 @@ export class DicomService {
         try {
           dataSet = dicomParser.parseDicom(buffer);
           formatType = DicomFormatType.P10;
-        } catch (parseError: any) {
+        } catch (parseError) {
           // 如果 P10 解析失败，尝试作为裸 DICOM 解析
-          console.warn(`P10格式解析失败，尝试裸DICOM解析: ${filePath}`, parseError.message);
-          
+          // 注意：parseError 可能是 undefined 或 Error 对象
+          const errorMsg = parseError instanceof Error ? parseError.message : String(parseError);
+          console.warn(`P10格式解析失败，尝试裸DICOM解析: ${filePath}`, errorMsg || '<无错误消息>');
+
           // 尝试多种传输语法
           const syntaxes = [
             '1.2.840.10008.1.2',    // Implicit VR Little Endian
             '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
           ];
-          
+
           for (const ts of syntaxes) {
             try {
               dataSet = dicomParser.parseDicom(buffer, {
@@ -221,14 +223,16 @@ export class DicomService {
               console.warn(`使用传输语法 ${ts} 成功解析: ${filePath}`);
               formatType = DicomFormatType.RAW;
               break;
-            } catch (e: any) {
-              // 尝试下一个语法
-              console.warn(`传输语法 ${ts} 失败:`, e.message);
+            } catch (e) {
+              const eMsg = e instanceof Error ? e.message : String(e);
+              console.warn(`传输语法 ${ts} 失败: ${eMsg || '<无错误消息>'}`);
             }
           }
-          
+
           if (!dataSet) {
-            throw new Error(`P10格式解析失败，尝试所有传输语法均失败: ${parseError.message}`);
+            // 不抛出错误，而是返回最小元数据，让 Cornerstone3D 尝试原生解析
+            console.warn(`⚠️ dicom-parser 无法解析此文件，将由 Cornerstone3D 原生解析: ${filePath}`);
+            return this.createMinimalDicomData(filePath, formatResult.formatType);
           }
         }
       } else {
@@ -238,7 +242,7 @@ export class DicomService {
           '1.2.840.10008.1.2',    // Implicit VR Little Endian (最常用)
           '1.2.840.10008.1.2.1',  // Explicit VR Little Endian
         ];
-        
+
         for (const ts of syntaxes) {
           try {
             dataSet = dicomParser.parseDicom(buffer, {
@@ -251,9 +255,11 @@ export class DicomService {
             // 尝试下一个语法
           }
         }
-        
+
         if (!dataSet) {
-          throw new Error(`无法使用任何传输语法解析此DICOM文件`);
+          // 不抛出错误，而是返回最小元数据，让 Cornerstone3D 尝试原生解析
+          console.warn(`⚠️ 无法使用任何传输语法解析此文件，将由 Cornerstone3D 原生解析: ${filePath}`);
+          return this.createMinimalDicomData(filePath, formatResult.formatType);
         }
       }
 
@@ -293,6 +299,41 @@ export class DicomService {
   private parseFloatArray(str: string | undefined): number[] {
     if (!str) return [];
     return str.split('\\').map(val => parseFloat(val.trim())).filter(val => !isNaN(val));
+  }
+
+  /**
+   * 创建最小DICOM数据对象（用于无法用dicom-parser解析的文件）
+   * 这些文件将由 Cornerstone3D 原生解析
+   * @param filePath 文件路径
+   * @param formatType 格式类型
+   * @returns 最小化的 DicomData 对象
+   */
+  private createMinimalDicomData(filePath: string, formatType: DicomFormatType): DicomData {
+    // 从文件路径提取基本信息作为描述
+    const fileName = filePath.split(/[\\/]/).pop() || 'unknown.dcm';
+
+    const metadata: DicomMetadata = {
+      seriesInstanceUID: '', // 空UID，Cornerstone3D 会自己生成
+      seriesDescription: fileName, // 用文件名作为描述
+      instanceNumber: 0,
+      imagePosition: [],
+      imageOrientation: [],
+      modality: 'UNKNOWN',
+      seriesNumber: 0,
+      imageType: '',
+      windowCenter: [],
+      windowWidth: [],
+      rescaleIntercept: 0,
+      rescaleSlope: 1
+    };
+
+    console.log(`[DicomService] 创建最小元数据: ${fileName}`);
+
+    return {
+      filePath,
+      metadata,
+      formatType
+    };
   }
 
   /**
