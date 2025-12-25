@@ -137,22 +137,31 @@ export class DicomRenderer {
       throw new Error('图像ID列表不能为空');
     }
 
+    console.log('[DicomRenderer] 🔄 setImageIds 开始', {
+      imageCount: imageIds.length,
+      firstImageId: imageIds[0],
+      initialIndex
+    });
+
     try {
       // 使用StackViewport的setStack方法
       await this.viewport.setStack(imageIds, initialIndex);
+      console.log('[DicomRenderer] ✅ setStack 完成');
 
       // 主动触发渲染流程
       this.render();
+      console.log('[DicomRenderer] ✅ render 触发');
 
       // 短暂等待后检查状态，如果仍是PRE_RENDER则手动设置
       setTimeout(() => {
         if (this.viewport && this.viewport.viewportStatus === 'preRender') {
+          console.log('[DicomRenderer] ⚠️ 视口状态仍为 preRender，手动设置');
           (this.viewport as any).setRendered();
         }
       }, 100);
     } catch (error) {
       const errorMsg = `设置图像栈失败: ${error instanceof Error ? error.message : '未知错误'}`;
-      console.error('[DicomRenderer]', errorMsg);
+      console.error('[DicomRenderer] ❌', errorMsg, error);
       this.handleError(error instanceof Error ? error : new Error(errorMsg));
       throw error;
     }

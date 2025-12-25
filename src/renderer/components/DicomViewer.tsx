@@ -116,17 +116,27 @@ function DicomViewer({
     const updateImages = async () => {
       // 添加渲染器初始化状态检查
       if (!rendererRef.current) {
+        console.log('[DicomViewer] ⚠️ 渲染器未初始化，跳过图像更新');
         return;
       }
 
       if (displayImageIds.length === 0) {
+        console.log('[DicomViewer] ⚠️ imageIds为空，跳过图像更新');
         return;
       }
 
+      console.log('[DicomViewer] 🔄 开始设置图像栈', {
+        imageCount: displayImageIds.length,
+        firstImageId: displayImageIds[0],
+        currentImageIndex
+      });
+
       try {
         await rendererRef.current!.setImageIds(displayImageIds, currentImageIndex);
+        console.log('[DicomViewer] ✅ 图像栈设置成功');
         rendererRef.current!.render();
       } catch (error) {
+        console.error('[DicomViewer] ❌ 设置图像栈失败:', error);
         handleError(error instanceof Error ? error : new Error('更新图像失败'));
       }
     };

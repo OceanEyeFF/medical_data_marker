@@ -32,11 +32,22 @@ export class DicomFileManager {
    */
   public registerFile(filePath: string, fileData: ArrayBuffer): string {
     try {
+      console.log('[DicomFileManager] 🔄 开始注册文件', {
+        filePath,
+        dataSize: fileData?.byteLength,
+        fileName: filePath.split(/[\\/]/).pop()
+      });
+
       // 创建Blob对象
       const blob = new Blob([fileData], { type: 'application/dicom' });
+      console.log('[DicomFileManager] ✅ Blob创建成功', {
+        blobSize: blob.size,
+        blobType: blob.type
+      });
 
       // 注册到wadouri的fileManager，直接返回"dicomfile:{index}"格式的imageId
       const imageId = cornerstoneWADOImageLoader.wadouri.fileManager.add(blob);
+      console.log('[DicomFileManager] ✅ fileManager.add 完成', { imageId });
 
       // 从imageId中提取索引并缓存文件信息
       const match = imageId.match(/^dicomfile:(\d+)$/);
@@ -51,7 +62,7 @@ export class DicomFileManager {
         fileName: filePath.split(/[\\/]/).pop() || 'unknown.dcm',
       });
 
-      console.log('[DicomFileManager] 文件已注册:', {
+      console.log('[DicomFileManager] ✅ 文件已注册:', {
         filePath,
         fileName: this.fileCache.get(filePath)?.fileName,
         fileIndex,
@@ -60,7 +71,7 @@ export class DicomFileManager {
 
       return imageId;
     } catch (error) {
-      console.error('[DicomFileManager] 注册文件失败:', error);
+      console.error('[DicomFileManager] ❌ 注册文件失败:', error);
       throw new Error(`注册文件失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }

@@ -92,20 +92,34 @@ async function initializeCornerstone(): Promise<void> {
     console.log('[Cornerstone3D] 音量加载器初始化完成');
 
     // 4. 初始化核心渲染引擎
-    // Actuall CPU Rendering is not a Problem.
-    // Using WebGL2 or Using WebGL1 with fallback to CPU Rendering is fine.
-    console.log('[Cornerstone3D] ）');
-    await csRenderInit({
-      peerImport,
-      debug: {
-        statsOverlay: true,
-      },
-      rendering: {
-        preferSizeOverAccuracy: false,
-        renderingEngineMode: 'contextPool'
-      }
-    });
-    console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
+    // WSL2 环境可能有 WebGL3 问题，尝试兼容配置
+    console.log('[Cornerstone3D] 初始化渲染引擎...');
+
+    try {
+      await csRenderInit({
+        peerImport,
+        debug: {
+          statsOverlay: true,
+        },
+        rendering: {
+          preferSizeOverAccuracy: false
+        }
+      });
+      console.log('[Cornerstone3D] 核心渲染引擎初始化完成');
+    } catch (webglError) {
+      console.warn('[Cornerstone3D] 渲染引擎初始化失败，尝试备用配置...', webglError);
+      // 最终回退：使用最小配置
+      await csRenderInit({
+        peerImport,
+        debug: {
+          statsOverlay: true,
+        },
+        rendering: {
+          preferSizeOverAccuracy: true
+        }
+      });
+      console.log('[Cornerstone3D] 核心渲染引擎初始化完成 (备用模式)');
+    }
 
     // 5. 初始化工具组件
     // 对于平面DICOM查看，polySeg不是必需的，使用默认配置即可
