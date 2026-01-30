@@ -30,7 +30,7 @@ function ImageNavigator({
   };
 
   return (
-    <div className="image-navigator bg-gray-50 border-t border-gray-200 h-[150px] flex flex-col">
+    <div className="image-navigator bg-gray-50 flex flex-col h-full min-h-0">
       {/* ✨ 阶段4: 布局优化 - 高度压缩以释放DICOM查看器空间 */}
       <div className="navigator-header p-2 border-b border-gray-200">
         <h3 className="text-sm font-semibold">图像导航</h3>
@@ -58,7 +58,7 @@ function ImageNavigator({
         )}
       </div>
 
-      <div className="navigator-content flex-1 overflow-y-auto p-2">
+      <div className="navigator-content flex-1 min-h-0 overflow-y-auto p-2">
         {selectedSequence ? (
           <>
             {/* 图像导航滑块 */}

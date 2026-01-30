@@ -82,6 +82,7 @@ function MainLayout() {
 
   // ✨ 阶段3.2: 病例标注状态管理
   const { cases, selectedCasePath, currentCaseAnnotation } = useCaseStore();
+  const hasSequences = sequences.length > 0;
 
   // ✨ 阶段3.2: 标注系统初始化 - 加载配置和标注数据
   const { loadConfigs, configs, selectConfig } = useConfigStore();
@@ -441,6 +442,19 @@ function MainLayout() {
         <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
                          transition-all duration-300 ease-in-out overflow-hidden
                          ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}>
+          {/* 🆕 新增：ImageNavigator区域 */}
+          {sequences.length > 0 && (
+            <div className="h-[30%] flex-shrink-0 border-b border-gray-200">
+              <ImageNavigator
+                sequences={sequences}
+                selectedSequence={selectedSequence}
+                onSequenceChange={handleSequenceChange}
+                onImageIndexChange={handleImageIndexChange}
+              />
+            </div>
+          )}
+
+          <div className={`flex min-h-0 flex-col ${hasSequences ? 'h-[70%] flex-shrink-0' : 'flex-1'}`}>
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -520,6 +534,7 @@ function MainLayout() {
               />
             )}
           </div>
+          </div>
         </div>
 
         {/* 左侧栏切换按钮 */}
@@ -543,7 +558,15 @@ function MainLayout() {
           {/* 查看器标题栏 */}
           <div className="panel-header bg-gray-900 border-b border-gray-700 px-4 py-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">DICOM 查看器</h2>
+              <h2 className="text-lg font-semibold text-white">
+                DICOM 查看器
+                {/* 🆕 病例名显示 */}
+                {selectedCasePath && (
+                  <span className="text-sm font-normal text-gray-400 ml-3">
+                    - {selectedCasePath.split('/').pop()}
+                  </span>
+                )}
+              </h2>
               {selectedLocalFile ? (
                 <div className="flex items-center gap-3">
                   {loading && (
@@ -630,15 +653,7 @@ function MainLayout() {
             )}
           </div>
 
-          {/* ✨ 阶段4: 布局优化 - 简化图像导航器显示逻辑 */}
-          {sequences.length > 0 && (
-            <ImageNavigator
-              sequences={sequences}
-              selectedSequence={selectedSequence}
-              onSequenceChange={handleSequenceChange}
-              onImageIndexChange={handleImageIndexChange}
-            />
-          )}
+          {/* 🗑️ 已移除：中间面板 ImageNavigator（移至左侧） */}
           {/* ✨ 预留区域 - 未来扩展 (已隐藏以释放空间) */}
           {sequences.length > 0 && false && (
             <div className="future-extension-panel h-[100px] bg-gray-50 border-t border-gray-200 p-3">
@@ -654,11 +669,7 @@ function MainLayout() {
         <aside className="right-panel flex-1 max-w-[600px] bg-gray-50 border-l border-gray-200 flex flex-col">
           <div className="panel-header bg-white border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
-            {selectedCasePath && (
-              <p className="text-xs text-gray-500 mt-1 truncate" title={selectedCasePath}>
-                {selectedCasePath.split('/').pop()}
-              </p>
-            )}
+            {/* 🗑️ 已移除：右侧标题病例名显示 */}
           </div>
           <div className="panel-content flex-1 overflow-hidden p-4">
             <CaseAnnotationForm
