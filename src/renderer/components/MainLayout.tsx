@@ -18,7 +18,6 @@ const FEATURE_FLAGS = {
 import FileBrowser from './FileBrowser';
 import { FileSelector, SelectedFile } from './FileSelector';
 import DicomViewer from './DicomViewer';
-import ImageNavigator from './ImageNavigator';
 import CaseAnnotationForm from './CaseAnnotationForm';
 import ConfigManager from './ConfigManager/ConfigManager';
 import { useDicomStore, ModalityDirectory, DicomSequence } from '../stores/dicomStore';
@@ -82,7 +81,6 @@ function MainLayout() {
 
   // ✨ 阶段3.2: 病例标注状态管理
   const { cases, selectedCasePath, currentCaseAnnotation } = useCaseStore();
-  const hasSequences = sequences.length > 0;
 
   // ✨ 阶段3.2: 标注系统初始化 - 加载配置和标注数据
   const { loadConfigs, configs, selectConfig } = useConfigStore();
@@ -442,19 +440,7 @@ function MainLayout() {
         <div className={`left-panel bg-white border-r border-gray-200 flex flex-col
                          transition-all duration-300 ease-in-out overflow-hidden
                          ${isLeftPanelVisible ? 'w-80 opacity-100' : 'w-0 opacity-0'}`}>
-          {/* 🆕 新增：ImageNavigator区域 */}
-          {sequences.length > 0 && (
-            <div className="h-[30%] flex-shrink-0 border-b border-gray-200">
-              <ImageNavigator
-                sequences={sequences}
-                selectedSequence={selectedSequence}
-                onSequenceChange={handleSequenceChange}
-                onImageIndexChange={handleImageIndexChange}
-              />
-            </div>
-          )}
-
-          <div className={`flex min-h-0 flex-col ${hasSequences ? 'h-[70%] flex-shrink-0' : 'flex-1'}`}>
+          <div className="flex min-h-0 flex-1 flex-col">
           {/* ✨ 阶段4: 布局优化 - 标签页导航 (条件渲染) */}
           {FEATURE_FLAGS.ENABLE_LOCAL_FILE_MODE && (
             <div className="tab-nav bg-gray-50 border-b border-gray-200 flex">
@@ -671,12 +657,76 @@ function MainLayout() {
             <h2 className="text-lg font-semibold text-gray-800">病例标注</h2>
             {/* 🗑️ 已移除：右侧标题病例名显示 */}
           </div>
-          <div className="panel-content flex-1 overflow-hidden p-4">
+          {sequences.length > 0 && (
+            <div className="control-panel bg-white border-b border-gray-200 flex-shrink-0">
+              <div className="sequence-selector px-4 py-2 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs text-gray-500 whitespace-nowrap">序列:</label>
+                  <select
+                    value={selectedSequence?.seriesUID || ''}
+                    onChange={(e) => {
+                      const sequence = sequences.find(s => s.seriesUID === e.target.value);
+                      if (sequence) handleSequenceChange(sequence);
+                    }}
+                    className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  >
+                    {sequences.map((seq) => (
+                      <option key={seq.seriesUID} value={seq.seriesUID}>
+                        {seq.seriesDescription || seq.modality} ({seq.images?.length || 0}张)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {selectedSequence && (
+                <div className="image-slider px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => handleImageIndexChange(Math.max(0, currentImageIndex - 1))}
+                      disabled={currentImageIndex <= 0}
+                      className="p-1 text-gray-600 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      ◀
+                    </button>
+
+                    <div className="flex-1">
+                      <input
+                        type="range"
+                        min="0"
+                        max={(selectedSequence.images?.length || 1) - 1}
+                        value={currentImageIndex}
+                        onChange={(e) => handleImageIndexChange(Number(e.target.value))}
+                        className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer
+                                   [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4
+                                   [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-500
+                                   [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full
+                                   [&::-moz-range-thumb]:bg-blue-500"
+                      />
+                    </div>
+
+                    <button
+                      onClick={() => handleImageIndexChange(Math.min((selectedSequence.images?.length || 1) - 1, currentImageIndex + 1))}
+                      disabled={currentImageIndex >= (selectedSequence.images?.length || 1) - 1}
+                      className="p-1 text-gray-600 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    >
+                      ▶
+                    </button>
+                  </div>
+
+                  <div className="text-center text-xs text-gray-600 mt-1">
+                    图像 {currentImageIndex + 1} / {selectedSequence.images?.length || 0}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="panel-content flex-1 overflow-hidden">
             <CaseAnnotationForm
               casePath={selectedCasePath || undefined}
               imageFiles={selectedSequence?.images.map(img => img.filePath.split('/').pop() || '') || []}
               // ✨ 阶段4.1: 优化高度计算，更充分利用屏幕空间
-              height="calc(100vh - 76px)"
+              height={sequences.length > 0 ? "calc(100vh - 56px - 110px)" : "calc(100vh - 56px)"}
               onSave={(data) => {
                 console.log('[MainLayout] 病例标注保存成功:', data);
               }}

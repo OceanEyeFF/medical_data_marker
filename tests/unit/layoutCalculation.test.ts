@@ -71,77 +71,87 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       console.log(`  主内容区: ${contentAreaHeight}px`);
     });
 
-    it('DICOM查看器高度计算 (ImageNavigator已移至左侧)', () => {
+    it('DICOM查看器高度计算 (ImageNavigator已移至右侧)', () => {
       const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
       const viewerAreaHeight = contentAreaHeight; // 整个主内容区
 
       // 中间面板结构：
       // - 查看器标题栏: PANEL_HEADER_HEIGHT
       // - 查看器主体 (DicomViewer): flex-1
-      // ImageNavigator 已移至左侧面板，不再占用中间面板高度
+      // ImageNavigator 已移至右侧控制区，不再占用中间面板高度
       const dicomViewerHeight = viewerAreaHeight - PANEL_HEADER_HEIGHT;
 
       expect(dicomViewerHeight).toBe(788);
 
-      console.log('💡 [1600x900] DICOM查看器高度 (ImageNavigator已移至左侧):');
+      console.log('💡 [1600x900] DICOM查看器高度 (ImageNavigator已移至右侧):');
       console.log(`  查看器区域总高度: ${viewerAreaHeight}px`);
       console.log(`  - 查看器标题栏: ${PANEL_HEADER_HEIGHT}px`);
       console.log(`  - DICOM查看器: ${dicomViewerHeight}px`);
-      console.log('  - ImageNavigator: 已移至左侧面板');
+      console.log('  - ImageNavigator: 已移至右侧控制区');
     });
 
-    it('DICOM查看器高度计算 (无ImageNavigator)', () => {
+    it('DICOM查看器高度计算 (无序列时)', () => {
       const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
       const viewerAreaHeight = contentAreaHeight;
 
-      // 无ImageNavigator时
+      // 无序列时右侧控制区不显示，但中间面板高度不受影响
       const dicomViewerHeight = viewerAreaHeight - PANEL_HEADER_HEIGHT;
 
       expect(dicomViewerHeight).toBe(788);
 
-      console.log('💡 [1600x900] DICOM查看器高度 (无ImageNavigator):');
+      console.log('💡 [1600x900] DICOM查看器高度 (无序列时):');
       console.log(`  查看器区域总高度: ${viewerAreaHeight}px`);
       console.log(`  - 查看器标题栏: ${PANEL_HEADER_HEIGHT}px`);
       console.log(`  - DICOM查看器: ${dicomViewerHeight}px`);
     });
+  });
 
-    it('右侧标注面板高度计算', () => {
+  describe('右侧面板布局', () => {
+    it('右侧面板高度分配 (包含控制区)', () => {
       const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
-      const annotationPanelHeight = contentAreaHeight; // 整个主内容区
+      const controlHeight = 110;
+      const annotationFormHeight = contentAreaHeight - PANEL_HEADER_HEIGHT - controlHeight;
 
-      // 右侧面板结构：
-      // - 面板标题栏: PANEL_HEADER_HEIGHT
-      // - 内容区 (CaseAnnotationForm): flex-1
-      const annotationFormHeight = annotationPanelHeight - PANEL_HEADER_HEIGHT;
+      expect(contentAreaHeight).toBe(844);
+      expect(annotationFormHeight).toBe(678);
+
+      console.log('💡 [1600x900] 右侧面板高度分配 (有序列):');
+      console.log(`  主内容区: ${contentAreaHeight}px`);
+      console.log(`  - 标题栏: ${PANEL_HEADER_HEIGHT}px`);
+      console.log(`  - 控制区: ${controlHeight}px`);
+      console.log(`  - 标注表单: ${annotationFormHeight}px`);
+    });
+
+    it('右侧面板高度分配 (无序列时不显示控制区)', () => {
+      const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
+      const annotationFormHeight = contentAreaHeight - PANEL_HEADER_HEIGHT;
 
       expect(annotationFormHeight).toBe(788);
 
-      console.log('💡 [1600x900] 右侧标注面板高度:');
-      console.log(`  面板总高度: ${annotationPanelHeight}px`);
-      console.log(`  - 面板标题栏: ${PANEL_HEADER_HEIGHT}px`);
+      console.log('💡 [1600x900] 右侧面板高度分配 (无序列):');
+      console.log(`  主内容区: ${contentAreaHeight}px`);
+      console.log(`  - 标题栏: ${PANEL_HEADER_HEIGHT}px`);
       console.log(`  - 标注表单: ${annotationFormHeight}px`);
     });
   });
 
   describe('左侧面板布局', () => {
-    it('左侧面板高度分配 (包含ImageNavigator)', () => {
+    it('左侧面板高度分配 (简化布局)', () => {
       const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
-      const imageNavigatorHeight = Math.floor(contentAreaHeight * 0.3);
-      const fileBrowserHeight = contentAreaHeight - imageNavigatorHeight;
+      const fileBrowserHeight = contentAreaHeight;
 
       expect(contentAreaHeight).toBe(844);
-      expect(imageNavigatorHeight).toBeCloseTo(253, 0);
-      expect(fileBrowserHeight).toBeCloseTo(591, 0);
+      expect(fileBrowserHeight).toBe(844);
 
       console.log('💡 [1600x900] 左侧面板高度分配:');
       console.log(`  主内容区: ${contentAreaHeight}px`);
-      console.log(`  - ImageNavigator (30%): ${imageNavigatorHeight}px`);
-      console.log(`  - 文件浏览器 (70%): ${fileBrowserHeight}px`);
+      console.log('  - ImageNavigator: 已移除');
+      console.log(`  - 文件浏览器: ${fileBrowserHeight}px`);
     });
 
     it('验证左侧面板空间足够显示内容', () => {
       const fileBrowserMinHeight = 400;
-      const availableHeight = (WINDOW_HEIGHT - HEADER_HEIGHT) * 0.7;
+      const availableHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
 
       expect(availableHeight).toBeGreaterThanOrEqual(fileBrowserMinHeight);
 
