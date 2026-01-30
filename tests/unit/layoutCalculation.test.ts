@@ -13,7 +13,6 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
   const HEADER_HEIGHT = 56; // 顶部标题栏高度 (px-6 py-3 约56px)
   const PANEL_HEADER_HEIGHT = 56; // 面板标题栏高度
   const LEFT_PANEL_WIDTH = 320; // w-80 = 320px
-  const IMAGE_NAVIGATOR_HEIGHT = 400; // ImageNavigator高度
 
   describe('水平布局分配', () => {
     it('左侧面板展开时的宽度分配', () => {
@@ -72,23 +71,23 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       console.log(`  主内容区: ${contentAreaHeight}px`);
     });
 
-    it('DICOM查看器高度计算 (有ImageNavigator)', () => {
+    it('DICOM查看器高度计算 (ImageNavigator已移至左侧)', () => {
       const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
       const viewerAreaHeight = contentAreaHeight; // 整个主内容区
 
       // 中间面板结构：
       // - 查看器标题栏: PANEL_HEADER_HEIGHT
       // - 查看器主体 (DicomViewer): flex-1
-      // - ImageNavigator: IMAGE_NAVIGATOR_HEIGHT
-      const dicomViewerHeight = viewerAreaHeight - PANEL_HEADER_HEIGHT - IMAGE_NAVIGATOR_HEIGHT;
+      // ImageNavigator 已移至左侧面板，不再占用中间面板高度
+      const dicomViewerHeight = viewerAreaHeight - PANEL_HEADER_HEIGHT;
 
-      expect(dicomViewerHeight).toBe(388);
+      expect(dicomViewerHeight).toBe(788);
 
-      console.log('💡 [1600x900] DICOM查看器高度 (有ImageNavigator):');
+      console.log('💡 [1600x900] DICOM查看器高度 (ImageNavigator已移至左侧):');
       console.log(`  查看器区域总高度: ${viewerAreaHeight}px`);
       console.log(`  - 查看器标题栏: ${PANEL_HEADER_HEIGHT}px`);
       console.log(`  - DICOM查看器: ${dicomViewerHeight}px`);
-      console.log(`  - ImageNavigator: ${IMAGE_NAVIGATOR_HEIGHT}px`);
+      console.log('  - ImageNavigator: 已移至左侧面板');
     });
 
     it('DICOM查看器高度计算 (无ImageNavigator)', () => {
@@ -121,6 +120,33 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       console.log(`  面板总高度: ${annotationPanelHeight}px`);
       console.log(`  - 面板标题栏: ${PANEL_HEADER_HEIGHT}px`);
       console.log(`  - 标注表单: ${annotationFormHeight}px`);
+    });
+  });
+
+  describe('左侧面板布局', () => {
+    it('左侧面板高度分配 (包含ImageNavigator)', () => {
+      const contentAreaHeight = WINDOW_HEIGHT - HEADER_HEIGHT;
+      const imageNavigatorHeight = Math.floor(contentAreaHeight * 0.3);
+      const fileBrowserHeight = contentAreaHeight - imageNavigatorHeight;
+
+      expect(contentAreaHeight).toBe(844);
+      expect(imageNavigatorHeight).toBeCloseTo(253, 0);
+      expect(fileBrowserHeight).toBeCloseTo(591, 0);
+
+      console.log('💡 [1600x900] 左侧面板高度分配:');
+      console.log(`  主内容区: ${contentAreaHeight}px`);
+      console.log(`  - ImageNavigator (30%): ${imageNavigatorHeight}px`);
+      console.log(`  - 文件浏览器 (70%): ${fileBrowserHeight}px`);
+    });
+
+    it('验证左侧面板空间足够显示内容', () => {
+      const fileBrowserMinHeight = 400;
+      const availableHeight = (WINDOW_HEIGHT - HEADER_HEIGHT) * 0.7;
+
+      expect(availableHeight).toBeGreaterThanOrEqual(fileBrowserMinHeight);
+
+      console.log('✅ [1600x900] 左侧面板空间验证通过:');
+      console.log(`  文件浏览器可用高度: ${availableHeight}px >= ${fileBrowserMinHeight}px`);
     });
   });
 
@@ -159,7 +185,7 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       const right1920 = Math.min(remaining1920 / 3, 600);
       const center1920 = remaining1920 - right1920;
 
-      const dicomViewer1920 = contentHeight1080 - PANEL_HEADER_HEIGHT - IMAGE_NAVIGATOR_HEIGHT;
+      const dicomViewer1920 = contentHeight1080 - PANEL_HEADER_HEIGHT;
 
       // 1600x900的计算
       const contentHeight900 = WINDOW_HEIGHT - HEADER_HEIGHT;
@@ -167,7 +193,7 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       const right1600 = Math.min(remaining1600 / 3, 600);
       const center1600 = remaining1600 - right1600;
 
-      const dicomViewer1600 = contentHeight900 - PANEL_HEADER_HEIGHT - IMAGE_NAVIGATOR_HEIGHT;
+      const dicomViewer1600 = contentHeight900 - PANEL_HEADER_HEIGHT;
 
       console.log('💡 分辨率对比:');
       console.log('📊 1920x1080:');
@@ -207,7 +233,7 @@ describe('Layout Calculation - 1600x900 Resolution', () => {
       const minRight = Math.min(minRemaining / 3, 600);
       const minCenter = minRemaining - minRight;
 
-      const minDicomViewer = minContentHeight - PANEL_HEADER_HEIGHT - IMAGE_NAVIGATOR_HEIGHT;
+      const minDicomViewer = minContentHeight - PANEL_HEADER_HEIGHT;
 
       console.log('💡 [1024x768] 最小分辨率布局:');
       console.log(`  中间面板宽度: ${minCenter.toFixed(2)}px`);
