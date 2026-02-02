@@ -3,6 +3,7 @@ import type { DeleteProgress, DeleteResult, CaseInfo } from './fileSystem';
 
 declare global {
   interface Window {
+    __cornerstoneInitPromise?: Promise<void> | null;
     electronAPI: {
       // Basic functions
       ping: () => Promise<string>;

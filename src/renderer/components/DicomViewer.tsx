@@ -12,6 +12,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Enums } from '@cornerstonejs/core';
 import { DicomRenderer, RendererCallbacks } from '../dicom';
+import { cornerstoneInitPromise, ensureInitialization } from '../utils/cornerstoneInit';
+import {
+  createMrInitState,
+  getMrInitRetryDelayMs,
+  getMrInitTimeoutMs,
+  markMrInitFailure,
+  markMrInitSuccess,
+  markMrInitTimeout,
+  resetMrInitState,
+  startMrInitAttempt,
+  type MrInitLevel,
+  type MrInitState
+} from '../utils/mrInitState';
 
 interface DicomViewerProps {
   imageIds?: string[];
@@ -23,6 +36,65 @@ interface DicomViewerProps {
   onError?: (error: Error) => void;
   // 布局优化 - 动态高度支持
   height?: string | number;     // 自定义高度，支持px或calc()
+}
+
+type DicomViewerInitStatus = 'start' | 'success' | 'timeout' | 'error' | 'retry';
+
+const degradeNoticeMap: Record<Exclude<MrInitLevel, 'full'>, { title: string; message: string; tone: string }> = {
+  lazy: {
+    title: '懒加载模式已启用',
+    message: '部分解码器将延迟加载，首次渲染可能稍慢。',
+    tone: 'border-yellow-200 bg-yellow-100 text-yellow-800'
+  },
+  minimal: {
+    title: '最小模式已启用',
+    message: '仅支持基础图像格式，部分图像可能无法显示。',
+    tone: 'border-orange-200 bg-orange-100 text-orange-800'
+  },
+  error: {
+    title: '初始化失败',
+    message: '渲染引擎未完成初始化，请稍后重试。',
+    tone: 'border-red-200 bg-red-100 text-red-800'
+  }
+};
+
+function logDicomViewerInit(
+  phase: string,
+  status: DicomViewerInitStatus,
+  state: MrInitState,
+  duration?: number,
+  extra?: Record<string, unknown>
+): void {
+  const payload = {
+    timestamp: new Date().toISOString(),
+    phase,
+    status,
+    duration,
+    degradeLevel: state.level,
+    attempt: state.attempt,
+    ...extra
+  };
+  console.log(`[DicomViewerInit] ${JSON.stringify(payload)}`);
+}
+
+function getDegradeNotice(level: MrInitLevel): { title: string; message: string; tone: string } | null {
+  if (level === 'full') {
+    return null;
+  }
+  return degradeNoticeMap[level];
+}
+
+function getDegradeLabel(level: MrInitLevel): string {
+  switch (level) {
+    case 'lazy':
+      return '懒加载模式';
+    case 'minimal':
+      return '最小模式';
+    case 'error':
+      return '错误模式';
+    default:
+      return '完整模式';
+  }
 }
 
 function DicomViewer({
@@ -38,10 +110,33 @@ function DicomViewer({
 }: DicomViewerProps) {
   const elementRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<DicomRenderer | null>(null);
+  const initStateRef = useRef<MrInitState>(createMrInitState());
+  const initRunIdRef = useRef(0);
+  const initTimeoutsRef = useRef<number[]>([]);
+  const retryTimeoutRef = useRef<number | null>(null);
+  const rendererReadyRef = useRef(false);
+  const isInitializingRef = useRef(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(currentIndex);
   const [isInitializing, setIsInitializing] = useState(false);
+  const [rendererReady, setRendererReady] = useState(false);
+  const [initState, setInitState] = useState<MrInitState>(initStateRef.current);
+
+  const updateInitState = React.useCallback((nextState: MrInitState) => {
+    initStateRef.current = nextState;
+    setInitState(nextState);
+  }, []);
+
+  const updateRendererReady = React.useCallback((ready: boolean) => {
+    rendererReadyRef.current = ready;
+    setRendererReady(ready);
+  }, []);
+
+  const updateInitializing = React.useCallback((value: boolean) => {
+    isInitializingRef.current = value;
+    setIsInitializing(value);
+  }, []);
 
   // 确定要使用的图像ID列表
   const displayImageIds = React.useMemo(() => {
@@ -52,20 +147,149 @@ function DicomViewer({
   const handleError = React.useCallback((error: Error) => {
     const errorMessage = error instanceof Error ? error.message : '未知错误';
     console.error('[DicomViewer] 渲染错误:', errorMessage, error);
+    setLoading(false);
     setRenderError(`DICOM图像渲染失败: ${errorMessage}`);
     if (onError) {
       onError(error);
     }
   }, [onError]);
 
-  // 初始化DicomRenderer
-  useEffect(() => {
-    // 防止重复初始化 - 多层检查
-    if (!elementRef.current || rendererRef.current || isInitializing) {
+  function clearInitTimeouts(): void {
+    initTimeoutsRef.current.forEach((timeoutId) => {
+      clearTimeout(timeoutId);
+    });
+    initTimeoutsRef.current = [];
+  }
+
+  function clearRetryTimeout(): void {
+    if (retryTimeoutRef.current !== null) {
+      clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+  }
+
+  function scheduleDegradeTimeout(runId: number, level: MrInitLevel): void {
+    const timeoutMs = getMrInitTimeoutMs(level);
+    if (timeoutMs <= 0) {
       return;
     }
 
-    setIsInitializing(true); // 标记为初始化中
+    const timeoutId = window.setTimeout(() => {
+      if (initRunIdRef.current !== runId) {
+        return;
+      }
+
+      const currentState = initStateRef.current;
+      if (currentState.phase !== 'pending' || currentState.level !== level) {
+        return;
+      }
+
+      const nextState = markMrInitTimeout(currentState);
+      updateInitState(nextState);
+
+      logDicomViewerInit('timeout', 'timeout', nextState, Date.now() - (currentState.startedAt ?? Date.now()), {
+        reason: 'init_timeout'
+      });
+
+      if (nextState.level !== 'error') {
+        scheduleDegradeTimeout(runId, nextState.level);
+      }
+    }, timeoutMs);
+
+    initTimeoutsRef.current.push(timeoutId);
+  }
+
+  async function ensureRendererInitialized(): Promise<void> {
+    if (!rendererRef.current || rendererReadyRef.current || isInitializingRef.current) {
+      return;
+    }
+
+    updateInitializing(true);
+
+    try {
+      await rendererRef.current.initialize();
+      updateRendererReady(true);
+    } catch (error) {
+      handleError(error instanceof Error ? error : new Error('初始化失败'));
+      throw error;
+    } finally {
+      updateInitializing(false);
+    }
+  }
+
+  function scheduleRetry(baseState: MrInitState, source: 'auto' | 'manual'): void {
+    clearRetryTimeout();
+    const delayMs = getMrInitRetryDelayMs(baseState.attempt);
+    logDicomViewerInit('retry', 'retry', baseState, delayMs, {
+      delayMs,
+      source
+    });
+    retryTimeoutRef.current = window.setTimeout(() => {
+      startInitialization(baseState, 'retry');
+    }, delayMs);
+  }
+
+  function startInitialization(baseState: MrInitState, source: 'auto' | 'retry'): void {
+    const runId = ++initRunIdRef.current;
+    clearInitTimeouts();
+    clearRetryTimeout();
+    setRenderError(null);
+
+    const startedAt = Date.now();
+    const nextState = startMrInitAttempt(baseState, startedAt);
+    updateInitState(nextState);
+
+    logDicomViewerInit('start', 'start', nextState, 0, { source });
+
+    scheduleDegradeTimeout(runId, nextState.level);
+
+    const initPromise = cornerstoneInitPromise ?? ensureInitialization();
+
+    (async () => {
+      try {
+        await initPromise;
+        await ensureRendererInitialized();
+        if (initRunIdRef.current !== runId) {
+          return;
+        }
+        clearInitTimeouts();
+        const successState = markMrInitSuccess(initStateRef.current);
+        updateInitState(successState);
+        logDicomViewerInit('success', 'success', successState, Date.now() - startedAt, { source });
+      } catch (error) {
+        if (initRunIdRef.current !== runId) {
+          return;
+        }
+        clearInitTimeouts();
+        const errorInstance = error instanceof Error ? error : new Error('初始化失败');
+        const failureState = markMrInitFailure(initStateRef.current, errorInstance);
+        updateInitState(failureState);
+        setLoading(false);
+        logDicomViewerInit('error', 'error', failureState, Date.now() - startedAt, {
+          message: errorInstance.message,
+          source
+        });
+        if (failureState.level !== 'error') {
+          scheduleRetry(failureState, 'auto');
+        }
+      }
+    })();
+  }
+
+  function handleRetryClick(): void {
+    setRenderError(null);
+    setLoading(true);
+    const resetState = resetMrInitState();
+    updateInitState(resetState);
+    scheduleRetry(resetState, 'manual');
+  }
+
+  // 初始化DicomRenderer
+  useEffect(() => {
+    // 防止重复初始化 - 多层检查
+    if (!elementRef.current || rendererRef.current) {
+      return;
+    }
 
     // 创建DicomRenderer实例
     const renderer = new DicomRenderer({
@@ -85,24 +309,12 @@ function DicomViewer({
     });
 
     rendererRef.current = renderer;
-
-    // 初始化渲染器
-    const initRenderer = async () => {
-      try {
-        await renderer.initialize();
-      } catch (error) {
-        handleError(error instanceof Error ? error : new Error('初始化失败'));
-      } finally {
-        // 无论成功或失败，都要重置初始化标记
-        setIsInitializing(false);
-      }
-    };
-
-    initRenderer();
+    ensureRendererInitialized();
 
     // 清理函数
     return () => {
-      setIsInitializing(false);
+      updateInitializing(false);
+      updateRendererReady(false);
 
       if (rendererRef.current) {
         rendererRef.current.destroy();
@@ -111,11 +323,26 @@ function DicomViewer({
     };
   }, []); // 空依赖数组，只在组件挂载时执行一次
 
+  // 启动初始化流程（包含降级与重试）
+  useEffect(() => {
+    startInitialization(initStateRef.current, 'auto');
+
+    return () => {
+      initRunIdRef.current += 1;
+      clearInitTimeouts();
+      clearRetryTimeout();
+    };
+  }, []);
+
   // 监听图像ID列表变化，更新渲染器
   useEffect(() => {
+    if (initState.phase !== 'ready') {
+      return;
+    }
+
     const updateImages = async () => {
       // 添加渲染器初始化状态检查
-      if (!rendererRef.current) {
+      if (!rendererRef.current || !rendererReady) {
         console.log('[DicomViewer] ⚠️ 渲染器未初始化，跳过图像更新');
         return;
       }
@@ -147,11 +374,11 @@ function DicomViewer({
     return () => {
       clearTimeout(timeoutId);
     };
-  }, [displayImageIds, currentImageIndex]);
+  }, [displayImageIds, currentImageIndex, initState.phase, rendererReady]);
 
   // 监听currentIndex变化，切换图像
   useEffect(() => {
-    if (!rendererRef.current) {
+    if (!rendererRef.current || initState.phase !== 'ready' || !rendererReady) {
       return;
     }
 
@@ -167,7 +394,7 @@ function DicomViewer({
     if (currentImageIndex !== currentIndex) {
       switchImage();
     }
-  }, [currentIndex]);
+  }, [currentIndex, initState.phase, rendererReady]);
 
   /**
    * 监听键盘快捷键
@@ -233,6 +460,17 @@ function DicomViewer({
     };
   }, []); // 空依赖数组，只在挂载时绑定一次
 
+  const initPending = initState.phase === 'pending';
+  const initError = initState.phase === 'error';
+  const degradeNotice = getDegradeNotice(initState.level);
+  const showDegradeNotice = !!degradeNotice
+    && initState.phase !== 'idle'
+    && (initState.level !== 'error' || initError);
+  const showLoadingOverlay = initPending || loading;
+  const loadingMessage = initPending
+    ? `正在初始化渲染引擎（${getDegradeLabel(initState.level)}）...`
+    : '正在加载DICOM图像...';
+
   return (
     <div className="relative h-full">
       {/* 图像信息面板 */}
@@ -266,12 +504,39 @@ function DicomViewer({
         </div>
       )}
 
+      {/* 降级提示 */}
+      {showDegradeNotice && degradeNotice && (
+        <div className="absolute top-4 right-4 z-30 max-w-sm">
+          <div className={`border rounded-lg px-4 py-3 shadow-lg ${degradeNotice.tone}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-semibold">{degradeNotice.title}</div>
+                <div className="text-xs mt-1">{degradeNotice.message}</div>
+                {initState.lastError && initState.level === 'error' && (
+                  <div className="text-xs mt-2 opacity-80">原因：{initState.lastError}</div>
+                )}
+              </div>
+              <button
+                className="px-3 py-1 text-xs font-medium bg-white bg-opacity-70 rounded border border-current hover:bg-opacity-90 disabled:opacity-50"
+                onClick={handleRetryClick}
+                disabled={initPending}
+              >
+                重试初始化
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 加载指示器 */}
-      {loading && (
+      {showLoadingOverlay && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 z-20">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-white">正在加载DICOM图像...</p>
+            <p className="text-white">{loadingMessage}</p>
+            {initPending && (
+              <p className="text-xs text-gray-300 mt-2">第 {initState.attempt} 次尝试</p>
+            )}
           </div>
         </div>
       )}
@@ -284,7 +549,7 @@ function DicomViewer({
           height: height || '100%'  // 支持自定义高度，默认自适应父容器
         }}
       >
-        {displayImageIds.length === 0 && !renderError && !loading && (
+        {displayImageIds.length === 0 && !renderError && !showLoadingOverlay && !initError && (
           <div className="text-white text-center">
             <div className="text-lg mb-2">暂无图像</div>
             <div className="text-sm text-gray-400">
@@ -293,7 +558,7 @@ function DicomViewer({
           </div>
         )}
 
-        {renderError && (
+        {renderError && !initError && (
           <div className="text-red-400 text-center p-6 max-w-2xl">
             <div className="text-2xl mb-4">⚠️ 渲染错误</div>
             <pre className="text-sm text-left bg-gray-800 p-4 rounded overflow-auto whitespace-pre-wrap">

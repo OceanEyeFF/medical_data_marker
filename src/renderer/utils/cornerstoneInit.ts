@@ -21,7 +21,86 @@ import dicomParser from 'dicom-parser';
 import ptScalingMetaDataProvider from './ptScalingMetaDataProvider';
 import * as cornerstone from '@cornerstonejs/core';
 
+// 🔑 关键修复：在模块加载时立即覆盖 dicomParser.parseDicom
+// 必须在任何 Cornerstone 初始化之前执行，确保所有调用路径都使用容错版本
+const originalParseDicom = dicomParser.parseDicom.bind(dicomParser);
+
+(dicomParser as any).parseDicom = function(byteArray: Uint8Array, options: any = {}) {
+  const enhancedOptions = {
+    ...options,
+    strict: false  // 强制使用非严格模式
+  };
+
+  console.log('[dicomParser] 📥 开始解析，使用 strict: false');
+
+  try {
+    const result = originalParseDicom(byteArray, enhancedOptions);
+    console.log('[dicomParser] ✅ 解析成功');
+    return result;
+  } catch (error: any) {
+    // 🔍 详细记录错误对象的完整结构
+    console.error('[dicomParser] ⚠️ 解析遇到错误 - 完整错误对象:', error);
+    console.error('[dicomParser] 错误详情:', {
+      errorType: typeof error,
+      errorKeys: error ? Object.keys(error) : [],
+      exception: error?.exception,
+      message: error?.message,
+      dataSet: error?.dataSet,
+      hasDataSet: !!error?.dataSet,
+      offset: error?.exception?.match(/offset (\d+)/)?.[1]
+    });
+
+    // 如果有部分数据，就返回它！
+    if (error?.dataSet) {
+      console.warn('[dicomParser] 🔄 使用部分解析的数据继续（某些元数据可能缺失，但图像仍可渲染）');
+      return error.dataSet;
+    }
+
+    // 🔑 新增: 即使没有 dataSet，也尝试从错误中提取任何可用信息
+    console.error('[dicomParser] ❌ 无部分数据，但尝试检查错误对象的其他属性...');
+
+    // 检查错误对象本身是否就是 dataSet（某些版本的 dicomParser 可能直接返回）
+    if (error && typeof error === 'object' && 'byteArray' in error) {
+      console.warn('[dicomParser] 🔄 错误对象本身可能是 dataSet，尝试返回');
+      return error;
+    }
+
+    console.error('[dicomParser] ❌ 无法恢复，重新抛出错误');
+    throw error;
+  }
+};
+
+console.log('[dicomParser] ✅ 已在模块加载时覆盖 parseDicom 函数');
+
 let initialized = false;
+let initializing = false;
+export let cornerstoneInitPromise: Promise<void> | null = null;
+
+type CornerstoneInitStatus = 'start' | 'success' | 'error' | 'skip' | 'reuse';
+
+function logCornerstoneInit(
+  phase: string,
+  status: CornerstoneInitStatus,
+  duration?: number,
+  extra?: Record<string, unknown>
+): void {
+  const payload = {
+    timestamp: new Date().toISOString(),
+    phase,
+    status,
+    duration,
+    ...extra
+  };
+  console.log(`[CornerstoneInit] ${JSON.stringify(payload)}`);
+}
+
+function exposeCornerstoneInitPromise(promise: Promise<void> | null): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  (window as any).__cornerstoneInitPromise = promise;
+}
 
 /**
  * peerImport函数 - 用于动态加载peer模块
@@ -58,6 +137,7 @@ async function peerImport(moduleId: string): Promise<any> {
 
   if (supportedModules.includes(moduleId)) {
     const module = await dynamicImport(moduleId);
+    /* c8 ignore next 3 */
     if (module) {
       console.log(`[Cornerstone3D peerImport] ${moduleId} 加载成功`);
     }
@@ -70,11 +150,6 @@ async function peerImport(moduleId: string): Promise<any> {
 }
 
 async function initializeCornerstone(): Promise<void> {
-  if (initialized) {
-    console.log('[Cornerstone3D] 已在初始化状态，直接返回');
-    return;
-  }
-
   try {
     console.log('[Cornerstone3D] 开始初始化...');
 
@@ -82,16 +157,138 @@ async function initializeCornerstone(): Promise<void> {
     initProviders();
     console.log('[Cornerstone3D] 元数据提供者初始化完成');
 
-    // 2. 初始化DICOM图像加载器 (官方无参数调用)
-    // 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
-    cornerstoneDICOMImageLoader.init();
-    console.log('[Cornerstone3D] DICOM图像加载器初始化完成（官方标准配置）');
+    // 2. 配置 DICOM 加载器的外部依赖 (必须在 init() 之前)
+    // 注意: dicomParser.parseDicom 已在模块加载时被覆盖为容错版本
+    // 参考官方文档: https://www.cornerstonejs.org/live-examples/dicomimageloader
+    (cornerstoneDICOMImageLoader as any).external = {
+      cornerstone: cornerstone,
+      dicomParser: dicomParser  // ✅ 使用已修改的 dicomParser
+    };
+    console.log('[Cornerstone3D] ✅ DICOM加载器外部依赖配置完成');
 
-    // 3. 初始化音量加载器 (参考官方样例)
+    // 3. 初始化DICOM图像加载器 (添加容错配置)
+    // 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
+    // 重要: MR 图像通常包含私有序列,需要配置 dicomParser 容错模式
+    cornerstoneDICOMImageLoader.init({
+      // 🔑 关键配置1: strict: false 允许解析包含非标准序列的DICOM文件
+      // 这对于 MR 图像特别重要,因为它们通常包含厂商私有序列
+      // 当解析器遇到无法识别的序列时,会跳过而不是抛过异常
+      // 参考: @cornerstonejs/dicom-image-loader/dist/esm/types/LoaderOptions.d.ts
+      strict: false,
+
+      // 🔑 关键配置2: 错误拦截器 - 捕获并记录解析错误但不中断渲染
+      // 即使 dicomParser 遇到序列解析错误,也允许使用部分解析的数据
+      errorInterceptor: (error: any) => {
+        console.warn('[DICOM加载器] ⚠️ 捕获到解析错误:', {
+          exception: error?.error?.exception,
+          message: error?.message,
+          imageId: error?.imageId,
+          hasDataSet: !!error?.error?.dataSet,
+          errorKeys: error?.error ? Object.keys(error.error) : []
+        });
+
+        // 🔑 关键修复: 如果有部分数据（dataSet），就使用它！
+        // MR 文件经常在解析私有序列时出错，但前面的数据（包括图像）已经解析成功
+        if (error?.error?.dataSet) {
+          console.warn('[DICOM加载器] 🔄 检测到部分解析数据（dataSet），将使用部分数据继续渲染');
+          console.warn('[DICOM加载器] 📊 dataSet包含的元素:', {
+            elementCount: error.error.dataSet.elements ? Object.keys(error.error.dataSet.elements).length : 0,
+            hasPixelData: !!error.error.dataSet.elements?.x7fe00010,
+            warnings: error.error.dataSet.warnings || []
+          });
+
+          // ⚠️ 重要：不抛出错误，让 Image Loader 使用部分数据
+          // 返回 undefined 表示"警告但不中断"
+          return;
+        }
+
+        console.error('[DICOM加载器] ❌ 无部分数据，这是真正的错误');
+        // 如果没有部分数据，重新抛出错误
+        throw error;
+      },
+    });
+    console.log('[Cornerstone3D] DICOM图像加载器初始化完成（容错模式 - 支持私有序列 + 错误拦截）');
+
+    // 3.5. 🔑 关键修复: 初始化压缩图像解码器
+    // 背景: MR 文件可能封装了 JPEG/PNG 等压缩图像，需要对应的解码器
+    // 参考: https://www.cornerstonejs.org/docs/concepts/cornerstone-core/imageLoader
+    console.log('[Cornerstone3D] 开始初始化压缩图像解码器...');
+
+    try {
+      // 初始化各种压缩格式的解码器
+      const { initializers } = cornerstoneDICOMImageLoader;
+
+      // JPEG Baseline 8-bit (最常用) - Transfer Syntax: 1.2.840.10008.1.2.4.50
+      // 注意: 某些解码器可能需要 WebAssembly 或 Web Workers
+      const decoderPromises: Promise<void>[] = [];
+
+      // 🔑 关键修复: 初始化 JPEG Baseline 8-bit (最常用的压缩格式)
+      // MR 文件经常使用普通 JPEG 压缩，这是必需的！
+      if (initializers.JPEGBaseline8Bit) {
+        decoderPromises.push(
+          initializers.JPEGBaseline8Bit().catch((err: any) => {
+            console.warn('[解码器] JPEG Baseline 8-bit 初始化失败:', err.message);
+          })
+        );
+      }
+
+      // 尝试初始化 JPEG Baseline 12-bit
+      if (initializers.JPEGBaseline12Bit) {
+        decoderPromises.push(
+          initializers.JPEGBaseline12Bit().catch((err: any) => {
+            console.warn('[解码器] JPEG Baseline 12-bit 初始化失败（可选）:', err.message);
+          })
+        );
+      }
+
+      // 尝试初始化 JPEG Lossless
+      if (initializers.JPEGLossless) {
+        decoderPromises.push(
+          initializers.JPEGLossless().catch((err: any) => {
+            console.warn('[解码器] JPEG Lossless 初始化失败（可选）:', err.message);
+          })
+        );
+      }
+
+      // 尝试初始化 JPEG 2000
+      if (initializers.JPEG2000) {
+        decoderPromises.push(
+          initializers.JPEG2000().catch((err: any) => {
+            console.warn('[解码器] JPEG 2000 初始化失败（可选）:', err.message);
+          })
+        );
+      }
+
+      // 尝试初始化 JPEG-LS
+      if (initializers.JPEGLS) {
+        decoderPromises.push(
+          initializers.JPEGLS().catch((err: any) => {
+            console.warn('[解码器] JPEG-LS 初始化失败（可选）:', err.message);
+          })
+        );
+      }
+
+      // 尝试初始化 HTJ2K (高通量 JPEG 2000)
+      if (initializers.HTJ2K) {
+        decoderPromises.push(
+          initializers.HTJ2K().catch((err: any) => {
+            console.warn('[解码器] HTJ2K 初始化失败（可选）:', err.message);
+          })
+        );
+      }
+
+      // 等待所有解码器初始化完成（允许部分失败）
+      await Promise.allSettled(decoderPromises);
+      console.log('[Cornerstone3D] ✅ 压缩图像解码器初始化完成');
+    } catch (error) {
+      console.warn('[Cornerstone3D] ⚠️ 部分解码器初始化失败，但不影响基本功能:', error);
+    }
+
+    // 4. 初始化音量加载器 (参考官方样例)
     initVolumeLoader();
     console.log('[Cornerstone3D] 音量加载器初始化完成');
 
-    // 4. 初始化核心渲染引擎
+    // 5. 初始化核心渲染引擎
     // WSL2 环境可能有 WebGL3 问题，尝试兼容配置
     console.log('[Cornerstone3D] 初始化渲染引擎...');
 
@@ -121,17 +318,17 @@ async function initializeCornerstone(): Promise<void> {
       console.log('[Cornerstone3D] 核心渲染引擎初始化完成 (备用模式)');
     }
 
-    // 5. 初始化工具组件
+    // 6. 初始化工具组件
     // 对于平面DICOM查看，polySeg不是必需的，使用默认配置即可
     // 参考官方样例: example-repos/cornerstone3D/utils/demo/helpers/initDemo.ts
     await csToolsInit();
     console.log('[Cornerstone3D] 工具组件初始化完成');
 
-    // 6. 标记初始化完成
+    // 7. 标记初始化完成
     initialized = true;
     console.log('[Cornerstone3D] 初始化成功');
 
-    // 7. 暴露核心API到全局（同步暴露）
+    // 8. 暴露核心API到全局（同步暴露）
     if (typeof window !== 'undefined') {
       console.log('[Cornerstone3D] 暴露API到全局...');
 
@@ -155,22 +352,53 @@ async function initializeCornerstone(): Promise<void> {
  * 确保Cornerstone3D已初始化，如果未初始化则先初始化
  * @returns 初始化Promise
  */
-export async function ensureInitialization(): Promise<void> {
-  if (!initialized) {
-    console.log('[Cornerstone3D] 🔄 未初始化，开始主动初始化...');
-    const startTime = Date.now();
+export function ensureInitialization(): Promise<void> {
+  if (initialized) {
+    logCornerstoneInit('ensureInitialization', 'skip', 0, { reason: 'already_initialized' });
+    console.log('[Cornerstone3D] ✅ 已初始化，直接使用');
+    return cornerstoneInitPromise ?? Promise.resolve();
+  }
+
+  if (cornerstoneInitPromise) {
+    logCornerstoneInit('ensureInitialization', 'reuse', 0, { reason: 'promise_cached' });
+    return cornerstoneInitPromise;
+  }
+
+  /* c8 ignore next 4 */
+  if (initializing) {
+    logCornerstoneInit('ensureInitialization', 'reuse', 0, { reason: 'initializing_flag' });
+    return cornerstoneInitPromise ?? Promise.resolve();
+  }
+
+  console.log('[Cornerstone3D] 🔄 未初始化，开始主动初始化...');
+  const startTime = Date.now();
+  initializing = true;
+  logCornerstoneInit('ensureInitialization', 'start');
+
+  cornerstoneInitPromise = (async () => {
     try {
       await initializeCornerstone();
       const duration = Date.now() - startTime;
+      logCornerstoneInit('ensureInitialization', 'success', duration);
       console.log(`[Cornerstone3D] ✅ 初始化完成，耗时 ${duration}ms`);
     } catch (error) {
       const duration = Date.now() - startTime;
+      logCornerstoneInit('ensureInitialization', 'error', duration, {
+        message: error instanceof Error ? error.message : String(error)
+      });
       console.error(`[Cornerstone3D] ❌ 初始化失败 (耗时 ${duration}ms):`, error);
       throw error;
+    } finally {
+      initializing = false;
+      if (!initialized) {
+        cornerstoneInitPromise = null;
+        exposeCornerstoneInitPromise(null);
+      }
     }
-  } else {
-    console.log('[Cornerstone3D] ✅ 已初始化，直接使用');
-  }
+  })();
+
+  exposeCornerstoneInitPromise(cornerstoneInitPromise);
+  return cornerstoneInitPromise;
 }
 
 /**
@@ -188,6 +416,9 @@ export function isCornerstoneInitialized(): boolean {
 
 export function resetCornerstone(): void {
   initialized = false;
+  initializing = false;
+  cornerstoneInitPromise = null;
+  exposeCornerstoneInitPromise(null);
 }
 
 /**

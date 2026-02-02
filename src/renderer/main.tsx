@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { useAppStore } from './stores/appStore';
+import { ensureInitialization } from './utils/cornerstoneInit';
 import './styles/index.css';
 import './styles/json-editor.css';
 
@@ -13,6 +14,12 @@ function AppInitializer() {
       initialize();
     }
   }, [isInitialized, initialize]);
+
+  useEffect(() => {
+    void ensureInitialization().catch((error) => {
+      console.error('[CornerstoneInit] 初始化失败:', error);
+    });
+  }, []);
 
   if (isLoading) {
     return (
