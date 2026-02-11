@@ -53,6 +53,18 @@ interface ElectronAPI {
   calculateImagePosition: (imageOrientation: number[], imagePosition: number[]) => Promise<number>;
   readAndSort: (filePaths: string[]) => Promise<any[]>;
 
+  // DICOM transcode operations
+  transcodeDicomFiles: (filePaths: string[]) => Promise<{
+    transcodedPaths: string[];
+    stats: {
+      total: number;
+      transcoded: number;
+      skipped: number;
+      failed: number;
+      elapsed: number;
+    };
+  }>;
+
   // Dialog operations
   selectDirectory: () => Promise<string | null>;
   getCurrentWorkDir: () => Promise<string | null>;
@@ -124,6 +136,13 @@ interface ElectronAPI {
 
   // Utility functions
   generateId: () => string;
+
+  // Log operations
+  writeLog: (content: string) => Promise<void>;
+  readTodayLog: () => Promise<string>;
+  listLogFiles: () => Promise<string[]>;
+  cleanOldLogs: (keepDays?: number) => Promise<number>;
+  getLogDir: () => Promise<string>;
 }
 
 /**
@@ -190,6 +209,9 @@ try {
     calculateImagePosition: createIPCHandler('dicom:calculateImagePosition'),
     readAndSort: createIPCHandler('dicom:readAndSort'),
 
+    // DICOM transcode operations
+    transcodeDicomFiles: createIPCHandler('dicom:transcode'),
+
     // Dialog operations
     selectDirectory: createIPCHandler('dialog:selectDirectory'),
     getCurrentWorkDir: createIPCHandler('workdir:getCurrent'),
@@ -245,7 +267,14 @@ try {
     getAnnotationStats: createIPCHandler('annotation:getStats'),
 
     // Utility functions
-    generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    generateId: () => `id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+
+    // Log operations
+    writeLog: createIPCHandler('write-log'),
+    readTodayLog: createIPCHandler('read-today-log'),
+    listLogFiles: createIPCHandler('list-log-files'),
+    cleanOldLogs: createIPCHandler('clean-old-logs'),
+    getLogDir: createIPCHandler('get-log-dir')
   });
 
   console.log('[Preload] Successfully exposed electronAPI to global window');

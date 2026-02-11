@@ -6,6 +6,7 @@
 import { ipcMain } from 'electron';
 import { DicomService, DicomData } from '../services/dicomService.js';
 import { dicomFileService } from '../services/dicomFileService.js';
+import { dicomTranscodeService } from '../services/dicomTranscodeService.js';
 
 export function registerDicomHandlers() {
   const dicomService = new DicomService();
@@ -58,5 +59,18 @@ export function registerDicomHandlers() {
    */
   ipcMain.handle('dicom:read-local-files', async (_event, filePaths: string[]) => {
     return await dicomFileService.readDicomFiles(filePaths);
+  });
+
+  /**
+   * 批量转码DICOM文件
+   * 使用 GDCM/DCMTK 将私有格式转码为标准 Explicit VR Little Endian
+   */
+  ipcMain.handle('dicom:transcode', async (_event, filePaths: string[]) => {
+    try {
+      const result = await dicomTranscodeService.transcodeBatch(filePaths);
+      return { success: true, data: result };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
   });
 }

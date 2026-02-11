@@ -55,8 +55,27 @@ export class DicomWorkflow {
         return; // 静默返回
       }
 
-      // 3. 读取并排序DICOM文件
-      const sequences = await window.electronAPI.readAndSort(dicomFiles);
+      // 2.5 DICOM 转码（解决 Philips MR 等私有标签导致的解析崩溃）
+      let filesToRead = dicomFiles;
+      try {
+        const transcodeResult = await window.electronAPI.transcodeDicomFiles(dicomFiles);
+        filesToRead = transcodeResult.transcodedPaths;
+        if (transcodeResult.stats.transcoded > 0) {
+          console.log('[DicomWorkflow] 🔄 [loadDicomDirectory] 转码完成', {
+            transcoded: transcodeResult.stats.transcoded,
+            skipped: transcodeResult.stats.skipped,
+            failed: transcodeResult.stats.failed,
+            elapsed: transcodeResult.stats.elapsed,
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (transcodeErr: any) {
+        console.warn('[DicomWorkflow] ⚠️ 转码服务不可用，使用原始文件:', transcodeErr.message);
+        // 转码失败时降级使用原始文件路径
+      }
+
+      // 3. 读取并排序DICOM文件（使用转码后的文件路径）
+      const sequences = await window.electronAPI.readAndSort(filesToRead);
       console.log('[DicomWorkflow] 📊 [loadDicomDirectory] 排序完成', {
         sequenceCount: sequences.length,
         timestamp: new Date().toISOString()
@@ -181,8 +200,17 @@ export class DicomWorkflow {
         return; // 静默返回
       }
 
-      // 读取并排序
-      const sequences = await window.electronAPI.readAndSort(dicomFiles);
+      // DICOM 转码（解决私有标签导致的解析崩溃）
+      let filesToRead = dicomFiles;
+      try {
+        const transcodeResult = await window.electronAPI.transcodeDicomFiles(dicomFiles);
+        filesToRead = transcodeResult.transcodedPaths;
+      } catch (transcodeErr: any) {
+        console.warn('[DicomWorkflow] ⚠️ 转码服务不可用，使用原始文件:', transcodeErr.message);
+      }
+
+      // 读取并排序（使用转码后的文件路径）
+      const sequences = await window.electronAPI.readAndSort(filesToRead);
 
       // ✅ 再次检查是否应该终止（问题7：静默处理）
       if (shouldAbort(dirPath)) {

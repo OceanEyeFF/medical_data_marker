@@ -33,6 +33,10 @@ beforeAll(() => {
     sortDicomFiles: vi.fn().mockResolvedValue([]),
     calculateImagePosition: vi.fn().mockResolvedValue(0),
     readAndSort: vi.fn().mockResolvedValue([]),
+    transcodeDicomFiles: vi.fn().mockResolvedValue({
+      transcodedPaths: [],
+      stats: { total: 0, transcoded: 0, skipped: 0, failed: 0, elapsed: 0 }
+    }),
     selectDirectory: vi.fn().mockResolvedValue(null),
     getCurrentWorkDir: vi.fn().mockResolvedValue(null),
     setWorkDir: vi.fn().mockResolvedValue(undefined),
@@ -75,6 +79,12 @@ beforeAll(() => {
     exportAnnotations: vi.fn().mockResolvedValue({}),
     importAnnotations: vi.fn().mockResolvedValue({}),
     getAnnotationStats: vi.fn().mockResolvedValue({}),
-    generateId: vi.fn().mockReturnValue('test-id-123')
+    generateId: vi.fn().mockReturnValue('test-id-123'),
+    // Log 相关 API
+    writeLog: vi.fn().mockResolvedValue(undefined),
+    readTodayLog: vi.fn().mockResolvedValue(''),
+    listLogFiles: vi.fn().mockResolvedValue([]),
+    cleanOldLogs: vi.fn().mockResolvedValue(0),
+    getLogDir: vi.fn().mockResolvedValue('/tmp/logs')
   };
 });

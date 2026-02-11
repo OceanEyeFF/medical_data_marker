@@ -24,6 +24,18 @@ declare global {
       calculateImagePosition: (imageOrientation: number[], imagePosition: number[]) => Promise<number>;
       readAndSort: (filePaths: string[]) => Promise<any[]>;
 
+      // DICOM transcode operations
+      transcodeDicomFiles: (filePaths: string[]) => Promise<{
+        transcodedPaths: string[];
+        stats: {
+          total: number;
+          transcoded: number;
+          skipped: number;
+          failed: number;
+          elapsed: number;
+        };
+      }>;
+
       // Dialog operations
       selectDirectory: () => Promise<string | null>;
       getCurrentWorkDir: () => Promise<string | null>;
@@ -86,6 +98,13 @@ declare global {
 
       // Utility functions
       generateId: () => string;
+
+      // Log operations
+      writeLog: (content: string) => Promise<void>;
+      readTodayLog: () => Promise<string>;
+      listLogFiles: () => Promise<string[]>;
+      cleanOldLogs: (keepDays?: number) => Promise<number>;
+      getLogDir: () => Promise<string>;
     };
   }
 }

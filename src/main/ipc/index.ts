@@ -1,9 +1,11 @@
-import { ipcMain } from 'electron';
+import { ipcMain, app } from 'electron';
 import { registerFileSystemHandlers } from './filesystemHandlers.js';
 import { registerDicomHandlers } from './dicomHandlers.js';
 import { registerDialogHandlers } from './dialogHandlers.js';
 import { registerAnnotationHandlers } from './annotationHandlers.js';
 import { registerCaseAnnotationHandlers } from './caseAnnotationHandlers.js';
+import { registerLogHandlers } from './logHandlers.js';
+import { dicomTranscodeService } from '../services/dicomTranscodeService.js';
 
 /**
  * 注册IPC处理器
@@ -26,6 +28,9 @@ export function registerIPCHandlers(): void {
   // 注册病例级标注处理器
   registerCaseAnnotationHandlers();
 
+  // 注册日志处理器
+  registerLogHandlers();
+
   // Ping测试
   ipcMain.handle('ping', async () => {
     try {
@@ -42,6 +47,18 @@ export function registerIPCHandlers(): void {
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : '未知错误' };
     }
+  });
+
+  // 初始化DICOM转码服务（异步，不阻塞启动）
+  dicomTranscodeService.initialize().then(() => {
+    console.log(`DICOM转码服务就绪: 工具=${dicomTranscodeService.getAvailableTool() || '无'}`);
+  }).catch((err) => {
+    console.warn('DICOM转码服务初始化失败:', err);
+  });
+
+  // 应用退出时清理转码临时文件
+  app.on('will-quit', async () => {
+    await dicomTranscodeService.cleanup();
   });
 
   console.log('IPC处理器注册完成');
