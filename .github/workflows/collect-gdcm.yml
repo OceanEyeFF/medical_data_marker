@@ -1,0 +1,157 @@
+# ============================================================
+# GDCM 二进制收集工作流
+#
+# 在 Linux / macOS / Windows 三平台上安装 GDCM 并收集
+# gdcmconv 及其依赖库，上传为 GitHub Artifact。
+#
+# 触发方式:
+#   - 手动触发 (workflow_dispatch)
+#   - 被其他 workflow 调用 (workflow_call)
+# ============================================================
+
+name: Collect GDCM Binaries
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      artifact-name:
+        description: "GDCM binaries artifact name"
+        value: gdcm-binaries
+
+jobs:
+  collect:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+            install: sudo apt-get update && sudo apt-get install -y libgdcm-tools
+          - os: macos-13          # Intel
+            platform: darwin-x64
+            install: brew install gdcm
+          - os: macos-14          # Apple Silicon (arm64)
+            platform: darwin-arm64
+            install: brew install gdcm
+          - os: windows-latest
+            platform: win32-x64
+            install: choco install gdcm -y
+
+    runs-on: ${{ matrix.os }}
+    name: Collect (${{ matrix.platform }})
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install GDCM
+        run: ${{ matrix.install }}
+        shell: bash
+
+      - name: Collect binaries (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: bash scripts/collect-gdcm-binary.sh
+        shell: bash
+
+      - name: Collect binaries (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dest = "resources/bin/win32-x64"
+          New-Item -ItemType Directory -Force -Path "$dest/lib"
+
+          # 查找 gdcmconv.exe
+          $gdcmconv = Get-Command gdcmconv.exe -ErrorAction SilentlyContinue
+          if (-not $gdcmconv) {
+            # 尝试常见安装路径
+            $searchPaths = @(
+              "C:\Program Files\GDCM*\bin\gdcmconv.exe",
+              "C:\tools\gdcm*\bin\gdcmconv.exe",
+              "C:\ProgramData\chocolatey\bin\gdcmconv.exe"
+            )
+            foreach ($pattern in $searchPaths) {
+              $found = Get-Item $pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($found) {
+                $gdcmconv = $found
+                break
+              }
+            }
+          }
+
+          if (-not $gdcmconv) {
+            Write-Error "gdcmconv.exe not found"
+            exit 1
+          }
+
+          $gdcmDir = Split-Path (Split-Path $gdcmconv.Source)
+          Write-Host "Found gdcmconv at: $($gdcmconv.Source)"
+
+          # 复制主程序
+          Copy-Item $gdcmconv.Source "$dest/gdcmconv.exe"
+
+          # 复制 GDCM DLL
+          $binDir = Split-Path $gdcmconv.Source
+          Get-ChildItem "$binDir\*.dll" | Where-Object {
+            $_.Name -match 'gdcm|CharLS|openjp2|json-c'
+          } | ForEach-Object {
+            Copy-Item $_.FullName "$dest/lib/$($_.Name)"
+            Write-Host "Copied: $($_.Name)"
+          }
+
+          # 验证
+          & "$dest/gdcmconv.exe" --version
+
+      - name: Verify collection
+        shell: bash
+        run: |
+          DEST="resources/bin/${{ matrix.platform }}"
+          echo "=== Collected files ==="
+          find "$DEST" -type f | sort
+          echo ""
+          du -sh "$DEST/"
+
+      - name: Upload platform artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gdcm-${{ matrix.platform }}
+          path: resources/bin/${{ matrix.platform }}/
+          retention-days: 90
+
+  # 合并所有平台 artifact 为一个
+  merge:
+    needs: collect
+    runs-on: ubuntu-latest
+    name: Merge artifacts
+
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gdcm-*
+          path: resources/bin/
+          merge-multiple: false
+
+      - name: Restructure directories
+        run: |
+          # download-artifact 会创建 gdcm-linux-x64/ 等子目录
+          # 需要重命名为 linux-x64/ 等
+          cd resources/bin
+          for dir in gdcm-*; do
+            platform="${dir#gdcm-}"
+            if [ -d "$dir" ] && [ "$dir" != "$platform" ]; then
+              mv "$dir" "$platform"
+              echo "Renamed: $dir -> $platform"
+            fi
+          done
+          echo ""
+          echo "=== Final structure ==="
+          find . -type f | sort
+          echo ""
+          du -sh */
+
+      - name: Upload merged artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gdcm-binaries
+          path: resources/bin/
+          retention-days: 90

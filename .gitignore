@@ -160,3 +160,6 @@ test-results/
 playwright.config.ts.*
 *.playwright.*
 ExampleDatas/CR
+
+# GDCM 预编译二进制（不入库，通过 collect-gdcm-binary.sh 脚本在各平台生成）
+resources/bin/

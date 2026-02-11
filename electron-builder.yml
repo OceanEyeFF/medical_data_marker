@@ -14,6 +14,11 @@ files:
 extraResources:
   - from: dist/renderer
     to: renderer
+  # GDCM 转码工具二进制（按平台打包）
+  - from: resources/bin/${platform}-${arch}/
+    to: bin/
+    filter:
+      - "**/*"
 
 mac:
   category: public.app-category.medical
