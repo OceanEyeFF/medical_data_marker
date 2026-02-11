@@ -2,12 +2,14 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteCommonjs } from '@originjs/vite-plugin-commonjs';
 import { resolve } from 'path';
+import { viteDicomParserPatch } from './src/renderer/utils/viteDicomParserPatch';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   return {
     plugins: [
+      viteDicomParserPatch(), // 修补 DICOM 解析器的私有序列容错
       react(),
       viteCommonjs(), // 处理 dicom-parser 的 CommonJS 格式
     ],

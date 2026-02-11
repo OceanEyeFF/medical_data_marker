@@ -21,56 +21,35 @@ import dicomParser from 'dicom-parser';
 import ptScalingMetaDataProvider from './ptScalingMetaDataProvider';
 import * as cornerstone from '@cornerstonejs/core';
 
-// 🔑 关键修复：在模块加载时立即覆盖 dicomParser.parseDicom
-// 必须在任何 Cornerstone 初始化之前执行，确保所有调用路径都使用容错版本
-const originalParseDicom = dicomParser.parseDicom.bind(dicomParser);
+// 注意: dicomParser.parseDicom 的容错处理已通过 Vite 插件 (viteDicomParserPatch)
+// 在构建时直接修补 @cornerstonejs/dicom-image-loader 的 dataSetCacheManager.js，
+// 确保 MR 私有序列解析失败时使用部分数据继续渲染。
+// 之前的 ESM 运行时覆盖方案因 ESM 命名空间只读属性无法生效到 Cornerstone 内部。
 
-(dicomParser as any).parseDicom = function(byteArray: Uint8Array, options: any = {}) {
-  const enhancedOptions = {
-    ...options,
-    strict: false  // 强制使用非严格模式
-  };
-
-  console.log('[dicomParser] 📥 开始解析，使用 strict: false');
-
+// ============ 运行时自检: 验证 DICOM Parser Patch 是否生效 ============
+function verifyDicomParserPatch(): void {
   try {
-    const result = originalParseDicom(byteArray, enhancedOptions);
-    console.log('[dicomParser] ✅ 解析成功');
-    return result;
-  } catch (error: any) {
-    // 🔍 详细记录错误对象的完整结构
-    console.error('[dicomParser] ⚠️ 解析遇到错误 - 完整错误对象:', error);
-    console.error('[dicomParser] 错误详情:', {
-      errorType: typeof error,
-      errorKeys: error ? Object.keys(error) : [],
-      exception: error?.exception,
-      message: error?.message,
-      dataSet: error?.dataSet,
-      hasDataSet: !!error?.dataSet,
-      offset: error?.exception?.match(/offset (\d+)/)?.[1]
-    });
+    // 检查 dicomParser 代码中是否包含 patch 标记
+    const dicomParserCode = dicomParser.parseDicom.toString();
+    const hasPatchMarker = dicomParserCode.includes('DICOM_PARSER_PATCH_APPLIED') ||
+                          dicomParserCode.includes('UN element: delimiter fallback') ||
+                          dicomParserCode.includes('fixed 32KB skip');
 
-    // 如果有部分数据，就返回它！
-    if (error?.dataSet) {
-      console.warn('[dicomParser] 🔄 使用部分解析的数据继续（某些元数据可能缺失，但图像仍可渲染）');
-      return error.dataSet;
+    if (hasPatchMarker) {
+      console.log('✅ DICOM Parser patch verified: Fallback chain detected');
+    } else {
+      console.warn(
+        '⚠️ DICOM Parser patch not detected! MR files may fail to render.\n' +
+        'Please rebuild the application with "npm run dev" or "npm run build".'
+      );
     }
-
-    // 🔑 新增: 即使没有 dataSet，也尝试从错误中提取任何可用信息
-    console.error('[dicomParser] ❌ 无部分数据，但尝试检查错误对象的其他属性...');
-
-    // 检查错误对象本身是否就是 dataSet（某些版本的 dicomParser 可能直接返回）
-    if (error && typeof error === 'object' && 'byteArray' in error) {
-      console.warn('[dicomParser] 🔄 错误对象本身可能是 dataSet，尝试返回');
-      return error;
-    }
-
-    console.error('[dicomParser] ❌ 无法恢复，重新抛出错误');
-    throw error;
+  } catch (error) {
+    console.warn('⚠️ Failed to verify DICOM Parser patch:', error);
   }
-};
+}
 
-console.log('[dicomParser] ✅ 已在模块加载时覆盖 parseDicom 函数');
+// 在模块加载时执行自检
+verifyDicomParserPatch();
 
 let initialized = false;
 let initializing = false;
@@ -158,11 +137,11 @@ async function initializeCornerstone(): Promise<void> {
     console.log('[Cornerstone3D] 元数据提供者初始化完成');
 
     // 2. 配置 DICOM 加载器的外部依赖 (必须在 init() 之前)
-    // 注意: dicomParser.parseDicom 已在模块加载时被覆盖为容错版本
     // 参考官方文档: https://www.cornerstonejs.org/live-examples/dicomimageloader
+    // 注意: parseDicom 容错通过 Vite 插件修补 dataSetCacheManager.js 实现
     (cornerstoneDICOMImageLoader as any).external = {
       cornerstone: cornerstone,
-      dicomParser: dicomParser  // ✅ 使用已修改的 dicomParser
+      dicomParser: dicomParser
     };
     console.log('[Cornerstone3D] ✅ DICOM加载器外部依赖配置完成');
 
