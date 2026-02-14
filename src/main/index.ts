@@ -71,16 +71,11 @@ class Application {
     // 加载页面 - 动态检测开发/生产模式
     const distIndexPath = path.join(__dirname, '../../dist/renderer/index.html');
 
-    console.log('[DEBUG] Checking for:', distIndexPath);
-    console.log('[DEBUG] File exists:', fs.existsSync(distIndexPath));
-
     // 如果dist/index.html不存在或NODE_ENV=development，使用开发服务器
     if (!fs.existsSync(distIndexPath) || process.env.NODE_ENV === 'development') {
-      console.log('[DEBUG] Using dev server: http://localhost:5173');
       this.mainWindow.loadURL('http://localhost:5173');
       this.mainWindow.webContents.openDevTools();
     } else {
-      console.log('[DEBUG] Loading production file:', distIndexPath);
       this.mainWindow.loadFile(distIndexPath);
     }
 
