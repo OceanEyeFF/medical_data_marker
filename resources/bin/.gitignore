@@ -1,0 +1,16 @@
+# 忽略所有GDCM二进制文件(体积较大,不应提交到Git)
+# 开发者需要根据 README.md 手动获取对应平台的二进制文件
+
+# 忽略可执行文件
+**/gdcmconv
+**/gdcmconv.exe
+
+# 忽略共享库
+**/*.so
+**/*.so.*
+**/*.dll
+**/*.dylib
+
+# 但保留README文档
+!**/README.md
+!README.md
